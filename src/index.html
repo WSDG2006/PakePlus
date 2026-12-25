@@ -1,0 +1,3712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>电气院报生成器</title>
+<style>
+  :root {
+    --primary-blue: #1d2a7c;
+    --secondary: #c8161d;
+    --ink: #1a1a1a;
+    --muted: #5a6275;
+    --line: #d8dce8;
+    --bg: #e8ecf4;
+    --panel: #ffffff;
+    --border: #d5dbe8;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  button, input, select, textarea { font-family: inherit; font-size: 13px; }
+
+  button {
+    border: 0;
+    border-radius: 5px;
+    padding: 8px 12px;
+    cursor: pointer;
+    background: var(--primary-blue);
+    color: #fff;
+    font-weight: 600;
+  }
+  button:hover { opacity: .92; }
+  button.secondary {
+    background: #eef1f9;
+    color: var(--primary-blue);
+    border: 1px solid #c9d1e8;
+  }
+  button.danger {
+    background: #fff0f0;
+    color: #c0392b;
+    border: 1px solid #f2c6c2;
+  }
+  button.mini {
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 3px;
+    width: auto;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    border: 1px solid #cbd2e1;
+    border-radius: 4px;
+    padding: 7px 9px;
+    background: #fbfcff;
+    color: var(--ink);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--primary-blue);
+    background: #fff;
+  }
+  textarea { resize: vertical; min-height: 80px; line-height: 1.55; }
+  label {
+    display: block;
+    margin: 10px 0 4px;
+    font-size: 12px;
+    color: #555e70;
+    font-weight: 600;
+  }
+
+  /* ================= 顶部栏 ================= */
+  .topbar {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    background: var(--primary-blue);
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+  .topbar h1 { margin: 0; font-size: 18px; letter-spacing: 1px; font-weight: 600; }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .top-actions button {
+    background: rgba(255,255,255,.16);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.28);
+  }
+  .top-actions button.primary {
+    background: #fff;
+    color: var(--primary-blue);
+    border-color: #fff;
+  }
+
+  /* ================= 三栏工作区 ================= */
+  .workspace {
+    display: grid;
+    grid-template-columns: 280px 1fr 390px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ================= 底部版权栏 ================= */
+  .app-footer {
+    flex-shrink: 0;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 6px 20px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: .5px;
+  }
+
+  .panel {
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 14px 14px 28px;
+    border-right: 1px solid var(--border);
+  }
+  .right-panel {
+    border-right: none;
+    border-left: 1px solid var(--border);
+    padding: 0 0 28px;
+  }
+
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: var(--primary-blue);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .panel h2::before {
+    content: "";
+    width: 4px; height: 13px;
+    background: var(--primary-blue);
+    border-radius: 2px;
+  }
+
+  .left-panel .new-btn { width: 100%; margin-bottom: 12px; }
+
+  /* 左侧稿件列表 */
+  .article-item {
+    border: 1px solid #e1e6f2;
+    border-radius: 6px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    background: #fbfcff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .article-item:hover { border-color: #b8c3e2; }
+  .article-item.active {
+    border-color: var(--primary-blue);
+    box-shadow: 0 0 0 2px rgba(29,42,124,.12);
+    background: #fff;
+  }
+  .article-item strong {
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 5px;
+    color: #1c2444;
+  }
+  .article-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #6b7280;
+  }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: #eef1f9;
+    color: var(--primary-blue);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #9ca3af;
+  }
+  .status-published { background: #10b981; }
+  .status-approved { background: #3b82f6; }
+  .status-pending { background: #f59e0b; }
+  .status-draft { background: #9ca3af; }
+
+  /* 中间预览列 */
+  .preview-column {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #e9edf5;
+    min-width: 0;
+  }
+  .preview-toolbar {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .preview-toolbar label { margin: 0; font-size: 12px; color: #555; }
+  .preview-toolbar select { width: auto; padding: 5px 8px; }
+  .toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 8px;
+    border-right: 1px solid #e5e7eb;
+  }
+  .toolbar-group:last-child { border-right: none; padding-right: 0; }
+  .zoom-btn {
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    background: #f3f5fb;
+    color: #334;
+    border: 1px solid #d5dbe8;
+  }
+  .zoom-btn.active {
+    background: var(--primary-blue);
+    color: #fff;
+    border-color: var(--primary-blue);
+  }
+  .zoom-slider {
+    width: 90px;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  .zoom-value {
+    font-size: 12px;
+    color: #333;
+    min-width: 42px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pages-scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 24px;
+    position: relative;
+  }
+  .pages-sizer { position: relative; margin: 0 auto; }
+  .pages-container {
+    --page-w: 297mm;
+    --page-h: 420mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    transform-origin: top left;
+    transform: scale(var(--preview-scale, 1));
+    will-change: transform;
+  }
+  .pages-container.landscape {
+    --page-w: 420mm;
+    --page-h: 297mm;
+  }
+
+  /* A3 页面 */
+  .page {
+    width: var(--page-w);
+    height: var(--page-h);
+    background: #fff;
+    padding: 9mm 12mm 6mm;
+    box-shadow: 0 8px 30px rgba(15,25,65,.16);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+    color: #111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page-header { flex-shrink: 0; }
+  .page-content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 4mm;
+    position: relative;
+  }
+  .page-editor-footer {
+    flex-shrink: 0;
+    margin-top: 3mm;
+  }
+  .page-footer {
+    flex-shrink: 0;
+    height: 5.5mm;
+    border-top: 1px solid #cfd5e6;
+    padding-top: 1.4mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: #666;
+    font-family: "SimSun", serif;
+  }
+
+  /* ================= 报头区域 ================= */
+  .masthead { width: 100%; }
+
+  .masthead-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 156px;
+    align-items: stretch;
+    gap: 18px;
+    margin-bottom: 8px;
+  }
+
+  .title-area {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2px 0;
+    min-width: 0;
+  }
+
+  .calligraphy-title {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto 6px;
+    color: var(--primary-blue);
+    font-family: "STXingkai", "华文行楷", "FZShuTi", "KaiTi", serif;
+    font-size: 94px;
+    font-weight: bold;
+    line-height: 1.05;
+    user-select: none;
+  }
+  .calligraphy-title span { flex: 1; text-align: center; }
+  .calligraphy-title img {
+    max-height: 116px;
+    max-width: 100%;
+    object-fit: contain;
+    margin: 0 auto;
+    display: block;
+  }
+
+  .pinyin-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 540px;
+    margin: 0 auto;
+    color: var(--primary-blue);
+    font-family: "Impact", "Arial Black", "SimHei", sans-serif;
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: 6px;
+  }
+  .pinyin-row span { flex: 1; text-align: center; }
+
+  /* 圆角双线期号框：内部透明，无背景色 */
+  .issue-box {
+    width: 156px;
+    min-height: 188px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: var(--primary-blue);
+    padding: 12px 10px;
+    flex-shrink: 0;
+    border: 3px solid var(--primary-blue);
+    border-radius: 16px;
+    background: transparent;
+  }
+  .issue-box::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1px solid rgba(29, 42, 124, 0.45);
+    border-radius: 10px;
+    pointer-events: none;
+  }
+  .issue-date {
+    font-family: "SimSun", "STSong", serif;
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+  }
+  .issue-half {
+    font-family: "SimSun", "STSong", serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .issue-no {
+    font-family: "Times New Roman", serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 主办方底条：10px 圆角 */
+  .sponsor-bar {
+    background: var(--primary-blue);
+    color: #fff;
+    display: grid;
+    grid-template-columns: 1.45fr 1fr 1fr;
+    align-items: center;
+    padding: 7px 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    letter-spacing: .2px;
+    border-radius: 10px;
+    overflow: hidden;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sponsor-bar span {
+    text-align: center;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 简版报眉 */
+  .running-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--primary-blue);
+    padding: 0 2px 6px;
+  }
+  .running-left { display: flex; align-items: baseline; gap: 10px; color: var(--primary-blue); }
+  .mini-title {
+    font-family: "STXingkai", "华文行楷", "KaiTi", serif;
+    font-size: 26px;
+    font-weight: bold;
+    letter-spacing: 5px;
+  }
+  .mini-pinyin {
+    font-family: "Arial Black", sans-serif;
+    font-size: 9px;
+    letter-spacing: 3px;
+    font-weight: 900;
+  }
+  .running-right {
+    text-align: right;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #444;
+    font-family: "SimSun", serif;
+  }
+
+  /* ================= 内容块 ================= */
+  .editorial-block {
+    background: #f7f8fc;
+    border-left: 4px solid var(--secondary);
+    padding: 8px 12px;
+    margin-bottom: 4mm;
+    font-size: 13px;
+    line-height: 1.75;
+    font-family: "SimSun", serif;
+    color: #333;
+  }
+
+  /* 栏目标签：左上角左对齐 */
+  .section-tag {
+    display: inline-block;
+    margin: 0 0 2.5mm 0;
+    background: var(--secondary);
+    color: #fff;
+    padding: 3px 14px;
+    font-size: 15px;
+    line-height: 1.3;
+    border-radius: 3px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-family: "Microsoft YaHei", sans-serif;
+  }
+
+  /* 单篇文章块 */
+  .article-block {
+    margin-bottom: 4mm;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .article-block::after { content: ""; display: block; clear: both; }
+  .article-block.continuation {
+    margin-bottom: 2.5mm;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .article-block h2 {
+    font-family: "SimHei", "Microsoft YaHei", "Heiti SC", sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+    color: #111;
+    margin: 0 0 2mm;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .article-subtitle {
+    font-family: "SimSun", serif;
+    font-size: 14px;
+    color: #444;
+    margin: -1mm 0 2mm;
+    text-align: center;
+  }
+  .article-meta {
+    font-size: 11px;
+    color: #6b7280;
+    margin-bottom: 2mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px dotted #d5d9e6;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .article-summary {
+    background: #f8f9fd;
+    border-left: 3px solid var(--primary-blue);
+    padding: 5px 9px;
+    font-family: "SimSun", serif;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 2mm;
+    color: #333;
+  }
+
+  .article-block p {
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    font-size: inherit;
+    line-height: inherit;
+    text-align: justify;
+    text-indent: 2em;
+    margin: 0 0 1.8mm;
+    white-space: pre-wrap;
+  }
+  .article-block.continuation p { margin-bottom: 1.4mm; }
+
+  /* 内容分栏：按内容均分到 N 栏，均衡填充并避免孤行 */
+  .article-body { orphans: 2; widows: 2; }
+  .article-body.cols-1 { column-count: 1; }
+  .article-body.cols-2 { column-count: 2; column-gap: 8mm; column-fill: balance; column-rule: 1px solid #e2e6f0; }
+  .article-body.cols-3 { column-count: 3; column-gap: 7mm; column-fill: balance; column-rule: 1px solid #e2e6f0; }
+  .article-body.cols-4 { column-count: 4; column-gap: 6mm; column-fill: balance; column-rule: 1px solid #e2e6f0; }
+  .article-body p {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  /* 文章并排：两篇文章一左一右 */
+  .article-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10mm;
+    align-items: stretch;
+    margin-bottom: 4mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .article-row-2 > .article-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .article-row-2 .article-block { margin-bottom: 0; }
+  /* 并排文章内部的内容分栏（1–2 栏）收紧栏距，避免在半幅宽度内过窄 */
+  .article-row-2 .article-body.cols-2 { column-gap: 4mm; }
+  .article-row-2 .wrap-zone { gap: 2mm; }
+
+  /* 预览选中与悬停 */
+  .article-block[data-article-id] {
+    cursor: pointer;
+    -webkit-touch-callout: none;
+  }
+  .article-block[data-article-id]:hover {
+    outline: 1px dashed rgba(29, 42, 124, 0.35);
+    outline-offset: 2px;
+  }
+  .article-block.selected-article {
+    outline: 2px dashed var(--secondary);
+    outline-offset: 3px;
+    background: rgba(200, 22, 29, 0.025);
+  }
+
+  /* 配图：仅通过 --imgw 同比例缩放，高度始终 auto，绝不裁切或拉伸原图 */
+  .img-figure {
+    margin: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .img-top { width: var(--imgw, 85%); margin: 0 auto 2.5mm; }
+  /* 环绕型：照片居中置顶，左右两侧逐行环绕，下方恢复分栏正文 */
+  .wrap-zone {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--imgw, 44%)) minmax(0, 1fr);
+    gap: 4mm;
+    align-items: start;
+    margin-bottom: 2.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .wrap-side { min-width: 0; }
+  .wrap-side p,
+  .article-block.continuation .wrap-side p {
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    font-size: inherit;
+    line-height: inherit;
+    text-align: justify;
+    text-indent: 2em;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .img-center { width: 100%; }
+  /* 正文居中：照片位于正文矩形正中心，文字按行环绕四周（上 / 左 / 右 / 下） */
+  .wrap-canvas { position: relative; overflow: hidden; }
+  .wrap-figure { position: absolute; margin: 0; z-index: 2; }
+  .wrap-slot { position: absolute; overflow: hidden; }
+  .wrap-slot p,
+  .article-block.continuation .wrap-slot p {
+    font-family: "SimSun", "STSong", "Songti SC", serif;
+    font-size: inherit;
+    line-height: inherit;
+    text-align: justify;
+    text-indent: 2em;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .wrap-slot p.cont { text-indent: 0; }
+  .img-figure img {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    display: block;
+  }
+  .img-figure.shape-circle img { border-radius: 50%; }
+  .img-figure.shape-polygon img { clip-path: var(--poly-clip, none); }
+  .img-figure figcaption {
+    font-size: 10px;
+    color: #666;
+    text-align: center;
+    margin-top: 1mm;
+    font-family: "SimSun", serif;
+  }
+
+  /* ================= 本期编辑版权栏 ================= */
+  .editor-block { margin-top: 0; }
+  .editor-box { background: #fff; }
+
+  .editor-box.classic {
+    border: 2px solid var(--primary-blue);
+    padding: 8px 18px 7px;
+  }
+  .editor-box.classic .editor-title {
+    text-align: center;
+    font-family: "SimSun", "STSong", serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 22px;
+    padding-left: 22px;
+    margin-bottom: 5px;
+    line-height: 1.2;
+  }
+  .editor-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 2px 24px;
+  }
+  .editor-col { display: flex; flex-direction: column; gap: 2px; }
+  .editor-row {
+    display: flex;
+    align-items: baseline;
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .editor-row .role {
+    width: 5.2em;
+    flex-shrink: 0;
+    font-family: "SimSun", "STSong", serif;
+    font-weight: 600;
+    text-align: justify;
+    text-align-last: justify;
+    margin-right: 4px;
+  }
+  .editor-row .colon { margin-right: 4px; font-weight: 600; }
+  .editor-disclaimer-bar {
+    margin-top: 5px;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(29,42,124,.35);
+    font-size: 11px;
+    color: #333;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  .editor-box.modern {
+    border-top: 2.5px double var(--primary-blue);
+    border-bottom: 2px solid var(--primary-blue);
+    padding: 8px 4px 6px;
+  }
+  .editor-modern-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .editor-modern-title {
+    width: 70px;
+    flex-shrink: 0;
+    font-family: "SimSun", "STSong", serif;
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--primary-blue);
+    line-height: 1.25;
+    text-align: center;
+    border-right: 2px solid var(--primary-blue);
+    padding-right: 8px;
+  }
+  .editor-modern-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .editor-modern-cols .role { color: var(--muted); }
+  .editor-modern-foot {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid #dce1ee;
+    font-size: 10.5px;
+    color: #555;
+  }
+
+  /* ================= 右侧标签面板 ================= */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 12px 14px 0;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .tab {
+    background: #f3f4f6;
+    color: #4b5563;
+    padding: 7px 11px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .tab.active { background: var(--primary-blue); color: #fff; }
+  .tab-panel { display: none; padding: 12px 14px 20px; }
+  .tab-panel.active { display: block; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .hint { font-size: 11px; color: #777; line-height: 1.6; margin-top: 5px; }
+  .action-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+
+  .image-area {
+    border: 1px dashed #c8d2e8;
+    background: #f7f9fd;
+    border-radius: 6px;
+    padding: 9px;
+    margin-top: 6px;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .image-area.drag-over {
+    border-color: var(--primary-blue);
+    background: #edf2ff;
+    box-shadow: 0 0 0 3px rgba(29, 42, 124, .12);
+  }
+  .image-preview {
+    width: 100%;
+    max-height: 140px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 5px;
+    background: #e9edf7;
+    border-radius: 4px;
+  }
+  .image-empty {
+    text-align: center;
+    color: #888;
+    font-size: 12px;
+    padding: 14px 6px;
+  }
+  .image-meta {
+    text-align: center;
+    font-size: 11px;
+    color: #6b7280;
+    margin-bottom: 7px;
+  }
+  .image-drop-hint {
+    text-align: center;
+    font-size: 11px;
+    color: #8a93a8;
+    margin-top: 7px;
+  }
+  .pos-btn-group { display: flex; gap: 5px; }
+  .pos-btn {
+    flex: 1;
+    padding: 7px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 4px;
+    border: 1px solid #cbd2e1;
+    background: #fbfcff;
+    color: #4b5563;
+  }
+  .pos-btn.active {
+    background: var(--primary-blue);
+    color: #fff;
+    border-color: var(--primary-blue);
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 42px;
+    transform: translateX(-50%) translateY(16px);
+    background: #22304f;
+    color: #fff;
+    font-size: 12px;
+    padding: 9px 18px;
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s, transform .22s;
+    z-index: 3000;
+    box-shadow: 0 6px 24px rgba(0,0,0,.25);
+    max-width: 80vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ================= 裁剪弹窗 ================= */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+  }
+  .modal.open { display: flex; }
+  .crop-dialog {
+    width: 820px;
+    max-width: 95vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.35);
+  }
+  .crop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .crop-head h3 { margin: 0; font-size: 16px; color: var(--primary-blue); }
+  .crop-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .crop-controls select { width: auto; padding: 5px 8px; }
+  #cropSizeInfo { margin-left: auto; color: #5a6275; }
+  .crop-stage-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #111;
+    padding: 10px;
+    border-radius: 6px;
+    min-height: 340px;
+    max-height: 500px;
+    overflow: auto;
+  }
+  .crop-stage {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+    background: #000;
+    flex-shrink: 0;
+  }
+  .crop-stage img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .crop-box {
+    position: absolute;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.55);
+    cursor: move;
+    box-sizing: border-box;
+  }
+  .crop-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, transparent 33.1%, rgba(255,255,255,.6) 33.1%, rgba(255,255,255,.6) 33.6%, transparent 33.6%, transparent 66.3%, rgba(255,255,255,.6) 66.3%, rgba(255,255,255,.6) 66.8%, transparent 66.8%),
+      linear-gradient(0deg, transparent 33.1%, rgba(255,255,255,.6) 33.1%, rgba(255,255,255,.6) 33.6%, transparent 33.6%, transparent 66.3%, rgba(255,255,255,.6) 66.3%, rgba(255,255,255,.6) 66.8%, transparent 66.8%);
+  }
+  .crop-handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: var(--primary-blue);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .crop-handle[data-dir="nw"] { left: -7px; top: -7px; cursor: nwse-resize; }
+  .crop-handle[data-dir="n"]  { left: calc(50% - 7px); top: -7px; cursor: ns-resize; }
+  .crop-handle[data-dir="ne"] { right: -7px; top: -7px; cursor: nesw-resize; }
+  .crop-handle[data-dir="e"]  { right: -7px; top: calc(50% - 7px); cursor: ew-resize; }
+  .crop-handle[data-dir="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+  .crop-handle[data-dir="s"]  { left: calc(50% - 7px); bottom: -7px; cursor: ns-resize; }
+  .crop-handle[data-dir="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  .crop-handle[data-dir="w"]  { left: -7px; top: calc(50% - 7px); cursor: ew-resize; }
+  .crop-shape-group {
+    display: inline-flex;
+    gap: 4px;
+    padding: 2px;
+    background: #eef2fb;
+    border-radius: 6px;
+  }
+  .crop-shape-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #46506e;
+  }
+  .crop-shape-btn.active { background: var(--primary-blue); color: #fff; font-weight: 600; }
+  .crop-poly-opts { display: none; gap: 6px; align-items: center; }
+  .crop-poly-opts.show { display: inline-flex; }
+  .crop-poly-opts select { width: auto; padding: 4px 6px; }
+  .crop-shape-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: none;
+  }
+  .crop-stage.shaped .crop-shape-svg { display: block; }
+  .crop-stage.shaped .crop-box {
+    box-shadow: none;
+    border: none;
+  }
+  .crop-stage.shaped .crop-grid { display: none; }
+  .poly-vertex {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    margin-top: -6px;
+    background: var(--secondary, #c8161d);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    cursor: grab;
+    box-shadow: 0 1px 4px rgba(0,0,0,.45);
+    z-index: 3;
+  }
+  .poly-vertex:active { cursor: grabbing; }
+  .crop-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  /* ================= 打印 / 导出 PDF ================= */
+  @media print {
+    html, body {
+      background: #fff !important;
+      overflow: visible !important;
+      height: auto !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .topbar,
+    .left-panel,
+    .right-panel,
+    .preview-toolbar,
+    .app-footer {
+      display: none !important;
+    }
+    .workspace {
+      display: block !important;
+      height: auto !important;
+    }
+    .preview-column {
+      overflow: visible !important;
+      background: #fff !important;
+    }
+    .pages-scroll {
+      overflow: visible !important;
+      padding: 0 !important;
+    }
+    .pages-sizer {
+      width: auto !important;
+      height: auto !important;
+      margin: 0 !important;
+      transform: none !important;
+    }
+    .pages-container {
+      display: block !important;
+      gap: 0 !important;
+      transform: none !important;
+    }
+    .page {
+      box-shadow: none !important;
+      margin: 0 !important;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .issue-box {
+      border: 3px solid #1d2a7c !important;
+      border-radius: 16px !important;
+      background: transparent !important;
+    }
+    .issue-box::before {
+      border: 1px solid rgba(29, 42, 124, 0.45) !important;
+    }
+    .sponsor-bar {
+      background: #1d2a7c !important;
+      color: #fff !important;
+      border-radius: 10px !important;
+    }
+    .article-block.selected-article {
+      outline: none !important;
+      background: transparent !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>电气工程学院院报生成器</h1>
+  <div class="top-actions">
+    <button class="secondary" onclick="exportJSON()">导出配置</button>
+    <button class="secondary" onclick="document.getElementById('importFile').click()">导入配置</button>
+    <input id="importFile" type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+    <button class="primary" onclick="window.print()">打印 / 导出 PDF</button>
+  </div>
+</div>
+
+<div class="workspace">
+
+  <aside class="panel left-panel">
+    <h2>稿件列表</h2>
+    <button class="new-btn" onclick="newArticle()">＋ 新增稿件</button>
+
+    <label>搜索稿件</label>
+    <input id="searchInput" placeholder="标题 / 作者 / 正文关键词" oninput="renderArticleList()">
+
+    <label>栏目筛选</label>
+    <select id="sectionFilter" onchange="renderArticleList()"></select>
+
+    <div id="articleList" style="margin-top:12px"></div>
+  </aside>
+
+  <section class="preview-column">
+    <div class="preview-toolbar">
+      <strong>实时预览</strong>
+
+      <div class="toolbar-group">
+        <label>纸张</label>
+        <select id="paperOrient" onchange="updatePaperOrient()">
+          <option value="portrait" selected>A3 纵向</option>
+          <option value="landscape">A3 横向</option>
+        </select>
+      </div>
+
+      <div class="toolbar-group">
+        <button class="zoom-btn active" id="fitWidthBtn" onclick="setZoomMode('fit-width')">自适应宽度</button>
+        <button class="zoom-btn" id="fitPageBtn" onclick="setZoomMode('fit-page')">适应整页</button>
+        <button class="zoom-btn" id="actualBtn" onclick="setZoomMode('actual')">100%</button>
+        <button class="zoom-btn" onclick="stepZoom(-0.1)">－</button>
+        <input class="zoom-slider" id="zoomSlider" type="range" min="25" max="160" step="5" value="100" oninput="onSliderZoom(this.value)">
+        <button class="zoom-btn" onclick="stepZoom(0.1)">＋</button>
+        <span class="zoom-value" id="zoomValue">100%</span>
+      </div>
+
+      <div class="toolbar-group">
+        <span id="pageCount" style="font-size:12px;color:#555;"></span>
+        <button class="secondary mini" onclick="requestLayout()">刷新分页</button>
+      </div>
+    </div>
+
+    <div class="pages-scroll" id="pagesScroll">
+      <div class="pages-sizer" id="pagesSizer">
+        <div class="pages-container" id="pagesContainer"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel right-panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="article" onclick="switchTab('article', this)">稿件</button>
+      <button class="tab" data-tab="newspaper" onclick="switchTab('newspaper', this)">院报信息</button>
+      <button class="tab" data-tab="style" onclick="switchTab('style', this)">样式</button>
+      <button class="tab" data-tab="ai" onclick="switchTab('ai', this)">AI 助手</button>
+    </div>
+
+    <section id="tab-article" class="tab-panel active">
+      <h2>稿件编辑</h2>
+
+      <label>标题</label>
+      <input id="articleTitle" oninput="updateArticleField('title', this.value)">
+
+      <label>副标题</label>
+      <input id="articleSubtitle" oninput="updateArticleField('subtitle', this.value)">
+
+      <div class="form-row">
+        <div>
+          <label>栏目</label>
+          <select id="articleSection" onchange="updateArticleField('sectionId', this.value)"></select>
+        </div>
+        <div>
+          <label>状态</label>
+          <select id="articleStatus" onchange="updateArticleField('status', this.value)">
+            <option value="draft">草稿</option>
+            <option value="pending">待审核</option>
+            <option value="approved">已审核</option>
+            <option value="published">已发布</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label>作者</label>
+          <input id="articleAuthor" oninput="updateArticleField('author', this.value)">
+        </div>
+        <div>
+          <label>通讯员</label>
+          <input id="articleCorrespondent" oninput="updateArticleField('correspondent', this.value)">
+        </div>
+      </div>
+
+      <label>发布日期</label>
+      <input id="articleDate" type="date" onchange="updateArticleField('publishDate', this.value)">
+
+      <label>摘要 / 导语</label>
+      <textarea id="articleSummary" oninput="updateArticleField('summary', this.value)"></textarea>
+
+      <label>正文（换行分段）</label>
+      <textarea id="articleContent" style="min-height:160px" oninput="updateArticleField('content', this.value)"></textarea>
+
+      <div class="form-row">
+        <div>
+          <label>正文字号 (px)</label>
+          <input id="articleFontSize" type="number" min="12" max="22" step="1" oninput="updateArticleField('fontSize', this.value)">
+        </div>
+        <div>
+          <label>行间距</label>
+          <input id="articleLineHeight" type="number" min="1.2" max="2.6" step="0.05" oninput="updateArticleField('lineHeight', this.value)">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label>文章并排</label>
+          <select id="articleLayoutCols" onchange="updateArticleField('layoutCols', this.value)">
+            <option value="1">通栏（独占一行）</option>
+            <option value="2">两篇并排（与下一篇左右）</option>
+          </select>
+        </div>
+        <div>
+          <label>内容分栏（正文均分）</label>
+          <select id="articleColumns" onchange="updateArticleField('columns', this.value)">
+            <option value="1">单栏</option>
+            <option value="2">双栏</option>
+            <option value="3">三栏</option>
+            <option value="4">四栏</option>
+          </select>
+        </div>
+      </div>
+      <div class="hint">
+        文章并排：相邻两篇文章一左一右；并排时每篇可独立设置单栏或双栏（三/四栏自动按双栏显示），较矮一栏会自动微调行距以对齐底部。
+        内容分栏：正文按内容均衡分到对应栏数，通栏支持单栏、双栏、三栏、四栏。
+      </div>
+
+      <div id="wrapControls">
+        <label>照片类型（单栏 / 多栏 / 并排均可）</label>
+        <div class="pos-btn-group" id="imgLayoutGroup">
+          <button type="button" class="pos-btn active" data-layout="wrap" onclick="setImgLayout('wrap')">环绕型 · 左右文字</button>
+          <button type="button" class="pos-btn" data-layout="full" onclick="setImgLayout('full')">通栏型 · 居中置顶</button>
+          <button type="button" class="pos-btn" data-layout="center" onclick="setImgLayout('center')">正文居中 · 四周环绕</button>
+        </div>
+      </div>
+      <label>图片缩放</label>
+      <input id="imgScale" type="range" min="50" max="150" step="5" oninput="updateArticleField('imgScale', this.value)">
+      <div class="hint" id="wrapHint">单栏 / 多栏均支持三种照片版式：环绕型（单栏照片置顶居中、左右逐行环绕；多栏照片横向对齐中间栏并置顶，全文直接按栏连续划分，先读满第 1 栏再读第 2 栏，两侧环绕栏与正文栏同宽，不作横向分段）；通栏型（照片居中置顶，文字在下方排版）；正文居中（照片横向对齐中间栏并位于正文矩形正中心，多栏文字按栏优先顺序纵向连续，逐行环绕照片四周）。缩放按原图比例同比例放大 / 缩小，不裁切、不变形。</div>
+
+      <label>图注</label>
+      <input id="articleCaption" oninput="updateArticleField('caption', this.value)">
+
+      <label>配图</label>
+      <div class="image-area" id="imageDropZone">
+        <div id="imageArea"></div>
+        <input type="file" id="imgUpload" accept="image/*" multiple hidden onchange="handleUpload(event)">
+        <div class="image-drop-hint">拖入图片或 Ctrl+V 粘贴 · 自动压缩优化</div>
+      </div>
+
+      <div class="action-row">
+        <button class="secondary mini" onclick="moveArticle(-1)">上移</button>
+        <button class="secondary mini" onclick="moveArticle(1)">下移</button>
+        <button class="danger mini" onclick="deleteArticle()">删除稿件</button>
+      </div>
+    </section>
+
+    <section id="tab-newspaper" class="tab-panel">
+      <h2>报头与期号</h2>
+
+      <div class="form-row">
+        <div><label>年份</label><input id="npYear" oninput="updateNewspaperField('year', this.value)"></div>
+        <div><label>月份</label><input id="npMonth" oninput="updateNewspaperField('month', this.value)"></div>
+      </div>
+
+      <div class="form-row">
+        <div><label>自定义期号</label><input id="npHalf" placeholder="如：上半月 / 第1期" oninput="updateNewspaperField('half', this.value)"></div>
+        <div><label>编号 No</label><input id="npNo" oninput="updateNewspaperField('issueNo', this.value)"></div>
+      </div>
+      <div class="hint">期号框内依次显示：年月、自定义期号、编号；自定义期号留空时自动隐藏该行。</div>
+
+      <label>主办</label>
+      <input id="npHost" oninput="updateNewspaperField('host', this.value)">
+      <div class="form-row">
+        <div><label>监制</label><input id="npSupervisor" oninput="updateNewspaperField('supervisor', this.value)"></div>
+        <div><label>承制</label><input id="npProducer" oninput="updateNewspaperField('producer', this.value)"></div>
+      </div>
+
+      <label>报头书法图（可选 PNG）</label>
+      <input type="file" accept="image/*" onchange="handleLogoUpload(event)">
+      <div class="hint">上传报头图后，原底部英文会自动隐藏，可在下方重新填写。</div>
+
+      <label>报头英文 / 拼音（留空则隐藏）</label>
+      <input id="npEnglish" oninput="updateNewspaperField('headerEnglish', this.value)">
+
+      <h2 style="margin-top:18px">本期编辑版权栏（仅最后一页底部）</h2>
+      <div class="form-row">
+        <div><label>主编</label><input id="npChief" oninput="updateNewspaperField('chief', this.value)"></div>
+        <div><label>副主编</label><input id="npDeputy" oninput="updateNewspaperField('deputy', this.value)"></div>
+      </div>
+      <label>执行主编</label>
+      <input id="npExec" oninput="updateNewspaperField('exec', this.value)">
+      <div class="form-row">
+        <div><label>校对</label><input id="npProof" oninput="updateNewspaperField('proof', this.value)"></div>
+        <div><label>技术</label><input id="npTech" oninput="updateNewspaperField('tech', this.value)"></div>
+      </div>
+      <label>投稿邮箱</label>
+      <input id="npEmail" oninput="updateNewspaperField('email', this.value)">
+      <label>免责声明</label>
+      <textarea id="npDisclaimer" oninput="updateNewspaperField('disclaimer', this.value)"></textarea>
+
+      <div class="form-row">
+        <div>
+          <label>编辑框样式</label>
+          <select id="npEditorStyle" onchange="updateNewspaperField('editorStyle', this.value)">
+            <option value="classic">经典蓝框（图2优化版）</option>
+            <option value="modern">主流报纸双线底栏</option>
+          </select>
+        </div>
+        <div>
+          <label>本期主题 / 导语</label>
+          <input id="npTheme" oninput="updateNewspaperField('theme', this.value)">
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-style" class="tab-panel">
+      <h2>版面样式</h2>
+      <label>模板预设</label>
+      <select id="templatePreset" onchange="applyTemplate()">
+        <option value="formal">庄重政务风</option>
+        <option value="youth">青春校园风</option>
+        <option value="simple">简约报刊风</option>
+      </select>
+
+      <div class="form-row">
+        <div><label>主色</label><input id="primaryColor" type="color" oninput="updateStyleField('primaryColor', this.value)"></div>
+        <div><label>辅助色</label><input id="secondaryColor" type="color" oninput="updateStyleField('secondaryColor', this.value)"></div>
+      </div>
+
+      <label>默认正文字号（新建稿件）</label>
+      <input id="fontSize" type="range" min="12" max="18" oninput="updateStyleField('fontSize', this.value)">
+      <div class="hint" id="fontSizeLabel"></div>
+
+      <label>默认行高（新建稿件）</label>
+      <input id="lineHeight" type="range" min="1.4" max="2.2" step="0.05" oninput="updateStyleField('lineHeight', this.value)">
+      <div class="hint" id="lineHeightLabel"></div>
+    </section>
+
+    <section id="tab-ai" class="tab-panel">
+      <h2>AI 写作助手</h2>
+      <div class="hint">
+        当前为本地示例稿生成器，用于快速填充一篇新闻稿模板。后续可接入真实大模型接口。
+      </div>
+      <label>活动要素</label>
+      <textarea id="aiPrompt" placeholder="例如：12月20日，电气工程学院举办元旦晚会，800名师生参加，节目包括舞蹈、合唱、小品等。"></textarea>
+      <div class="form-row">
+        <div>
+          <label>稿件类型</label>
+          <select id="aiType">
+            <option>新闻稿</option>
+            <option>简讯</option>
+            <option>人物通讯</option>
+            <option>活动总结</option>
+          </select>
+        </div>
+        <div>
+          <label>字数</label>
+          <input id="aiWords" type="number" value="600">
+        </div>
+      </div>
+      <button style="margin-top:12px" onclick="generateLocalDraft()">生成示例稿并填入当前稿件</button>
+    </section>
+  </aside>
+</div>
+
+<div class="app-footer">©王申彪 · 由 AI 辅助生成</div>
+
+<div class="modal" id="cropModal">
+  <div class="crop-dialog">
+    <div class="crop-head">
+      <h3>编辑配图 · 裁剪与旋转</h3>
+      <button class="mini secondary" onclick="closeCrop()">关闭</button>
+    </div>
+    <div class="crop-controls">
+      <label style="margin:0">形状：</label>
+      <div class="crop-shape-group" id="cropShapeGroup">
+        <button type="button" class="crop-shape-btn active" data-shape="rect" onclick="setCropShape('rect')">矩形</button>
+        <button type="button" class="crop-shape-btn" data-shape="circle" onclick="setCropShape('circle')">圆形</button>
+        <button type="button" class="crop-shape-btn" data-shape="polygon" onclick="setCropShape('polygon')">多边形</button>
+      </div>
+      <span class="crop-poly-opts" id="cropPolyOpts">
+        边数：
+        <select id="cropPolySides" onchange="setPolySides(this.value)">
+          <option value="3">三角形</option>
+          <option value="4">四边形</option>
+          <option value="5" selected>五边形</option>
+          <option value="6">六边形</option>
+          <option value="8">八边形</option>
+          <option value="10">十边形</option>
+        </select>
+      </span>
+      <label style="margin:0">比例：</label>
+      <select id="cropRatio" onchange="resetCropByRatio()">
+        <option value="0" selected>自由</option>
+        <option value="orig">原图比例</option>
+        <option value="1.7778">16 : 9</option>
+        <option value="1.5">3 : 2</option>
+        <option value="1.3333">4 : 3</option>
+        <option value="1">1 : 1</option>
+        <option value="0.75">3 : 4</option>
+        <option value="0.6667">2 : 3</option>
+      </select>
+      <button class="secondary mini" onclick="rotateCrop(-90)">↺ 左转</button>
+      <button class="secondary mini" onclick="rotateCrop(90)">↻ 右转</button>
+      <button class="secondary mini" onclick="resetCropByRatio()">重置选区</button>
+      <span id="cropSizeInfo"></span>
+    </div>
+    <div class="crop-stage-wrap">
+      <div class="crop-stage" id="cropStage">
+        <img id="cropImg" alt="">
+        <svg class="crop-shape-svg" id="cropShapeSvg" preserveAspectRatio="none">
+          <path id="cropShapeMask" fill="rgba(0,0,0,.55)" fill-rule="evenodd"></path>
+          <path id="cropShapeStroke" fill="none" stroke="#fff" stroke-width="2"></path>
+        </svg>
+        <div class="crop-box" id="cropBox">
+          <div class="crop-grid"></div>
+          <i class="crop-handle" data-dir="nw"></i>
+          <i class="crop-handle" data-dir="n"></i>
+          <i class="crop-handle" data-dir="ne"></i>
+          <i class="crop-handle" data-dir="e"></i>
+          <i class="crop-handle" data-dir="se"></i>
+          <i class="crop-handle" data-dir="s"></i>
+          <i class="crop-handle" data-dir="sw"></i>
+          <i class="crop-handle" data-dir="w"></i>
+        </div>
+      </div>
+    </div>
+    <div class="crop-actions">
+      <span style="margin-right:auto;font-size:11px;color:#777">拖动选区移动，拖动圆点缩放；多边形可拖动红色顶点；Esc 或点击遮罩取消</span>
+      <button class="secondary" onclick="closeCrop()">取消</button>
+      <button onclick="applyCrop()">应用剪裁并插入</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="appToast"></div>
+
+<script>
+  const STORAGE_KEY = "dianqi_zhisheng_a3_v11";
+
+  const SECTIONS = [
+    { id: "s1", name: "学院要闻" },
+    { id: "s2", name: "教学园地" },
+    { id: "s3", name: "学生风采" },
+    { id: "s4", name: "团学活动" },
+    { id: "s5", name: "通知公告" }
+  ];
+
+  function defaultState() {
+    return {
+      schemaVersion: 11,
+      newspaper: {
+        year: "2026",
+        month: "9",
+        half: "上半月",
+        issueNo: "00001",
+        host: "主办：安徽扬子职业技术学院电气工程学院",
+        supervisor: "监制：电气工程学院分团委",
+        producer: "承制：电气工程学院学生会",
+        chief: "崇广义",
+        deputy: "江文琴",
+        exec: "丁子晗、麻天宇、王肖阳",
+        proof: "刘俊杰",
+        tech: "王申彪",
+        email: "dqxy@yzvtc.edu.cn",
+        disclaimer: "本内刊仅供内部交流传阅，请勿外传，部分素材来源网络若有侵权，请联系我们删除。",
+        editorStyle: "classic",
+        theme: "",
+        logo: "",
+        headerEnglish: "DIAN QI ZHI SHENG",
+        primaryColor: "#1d2a7c",
+        secondaryColor: "#c8161d",
+        fontSize: 15,
+        lineHeight: 1.85,
+        orient: "portrait"
+      },
+      articles: [
+        {
+          id: "a1",
+          title: "新学期启航：电气工程学院召开2026年秋季工作部署会",
+          subtitle: "",
+          sectionId: "s1",
+          author: "院团委宣传部",
+          correspondent: "",
+          publishDate: "2026-09-15",
+          summary: "学院围绕教学科研、学生管理、团学活动等方面进行全面部署，勉励全体师生以饱满热情投入新学期工作。",
+          content: "为扎实推进新学期各项工作，电气工程学院近日召开专题工作会议。学院相关负责人围绕教学科研、学生管理、团学活动等方面进行了全面部署，勉励全体师生以饱满的热情投入到新学期的学习与工作中。\n会议强调，要持续深化产教融合与技能竞赛培育，发挥电气工程专业特色，打造“电气之声”等校园文化品牌，推动学院各项事业再上新台阶。",
+          image: "",
+          origImage: "",
+          imgLayout: "wrap",
+          imgScale: 100,
+          caption: "",
+          status: "published",
+          order: 0,
+          fontSize: 15,
+          lineHeight: 1.85,
+          columns: 1,
+          layoutCols: 1
+        },
+        {
+          id: "a2",
+          title: "以赛促学：我院学子积极备战职业技能大赛",
+          subtitle: "",
+          sectionId: "s2",
+          author: "电气工程系",
+          correspondent: "",
+          publishDate: "2026-09-15",
+          summary: "",
+          content: "近期，电气工程学院各实训室内学习氛围浓厚，参赛团队正紧锣密鼓地进行实操演练与方案优化。指导老师针对关键技术难点进行现场答疑，力争在接下来的比赛中展现扬子电气学子的风采。",
+          image: "",
+          origImage: "",
+          imgLayout: "wrap",
+          imgScale: 100,
+          caption: "",
+          status: "published",
+          order: 1,
+          fontSize: 15,
+          lineHeight: 1.85,
+          columns: 1,
+          layoutCols: 1
+        },
+        {
+          id: "a3",
+          title: "团学动态：分团委开展秋季学期学生骨干培训",
+          subtitle: "",
+          sectionId: "s4",
+          author: "分团委组织部",
+          correspondent: "",
+          publishDate: "2026-09-15",
+          summary: "",
+          content: "为进一步提升学生骨干的综合素质与服务意识，电气工程学院分团委组织开展专题培训，围绕新闻写作、活动策划与班级建设展开交流分享。",
+          image: "",
+          origImage: "",
+          imgLayout: "wrap",
+          imgScale: 100,
+          caption: "",
+          status: "published",
+          order: 2,
+          fontSize: 15,
+          lineHeight: 1.85,
+          columns: 1,
+          layoutCols: 1
+        }
+      ],
+      currentId: "a1"
+    };
+  }
+
+  let state = defaultState();
+  let layoutTimer = null;
+  let layoutToken = 0;
+  let zoomMode = "fit-width";
+  let zoomScale = 1;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  function uid() {
+    return "id_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8);
+  }
+
+  function migrateSections(articles) {
+    const map = {
+      s1: "s1",
+      s2: "s4",
+      s3: "s2",
+      s4: "s3",
+      s5: "s5",
+      s6: "s5"
+    };
+    return (articles || []).map(a => {
+      if (map[a.sectionId]) a.sectionId = map[a.sectionId];
+      if (!SECTIONS.some(s => s.id === a.sectionId)) a.sectionId = "s1";
+      if (a.layoutCols == null) a.layoutCols = 1;
+      if (a.columns == null) a.columns = 1;
+      return a;
+    });
+  }
+
+  function normalizeArticles(articles) {
+    return (articles || []).map(a => {
+      const { imgPrevLayout, imgCustom, ...rest } = a || {};
+      return {
+        ...rest,
+        layoutCols: Number(a.layoutCols) === 2 ? 2 : 1,
+        columns: Math.max(1, Math.min(4, Number(a.columns) || 1)),
+        /* 旧版本「自定义位置」迁移为「正文居中」 */
+        imgLayout: ["wrap", "full", "center"].includes(a.imgLayout) ? a.imgLayout : (a.imgLayout === "custom" ? "center" : "wrap"),
+        imgScale: Math.max(50, Math.min(150, Number(a.imgScale) || 100)),
+        imgRotation: ((Number(a.imgRotation) || 0) % 360 + 360) % 360,
+        imgShape: ["rect", "circle", "polygon"].includes(a.imgShape) ? a.imgShape : "rect",
+        imgPolygon: Array.isArray(a.imgPolygon) && a.imgPolygon.length >= 3
+          ? a.imgPolygon.map(pt => [clamp(Number(pt[0]) || 0, 0, 1), clamp(Number(pt[1]) || 0, 0, 1)])
+          : regularPolygonPoints(5),
+        imgMeta: a.imgMeta || ""
+      };
+    });
+  }
+
+  function saveLocal() {
+    try {
+      state.schemaVersion = 13;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      console.warn("本地存储失败", e);
+      showToast("本地存储空间不足，建议减少配图或先导出配置备份");
+      return false;
+    }
+  }
+
+  function loadLocal() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      const base = defaultState();
+      const np = Object.assign(base.newspaper, data.newspaper || {});
+      if (data.newspaper && data.newspaper.issueLabel && !data.newspaper.half) {
+        np.half = data.newspaper.issueLabel;
+      }
+      state = {
+        schemaVersion: 11,
+        newspaper: np,
+        articles: Array.isArray(data.articles) && data.articles.length ? data.articles : base.articles,
+        currentId: data.currentId || (data.articles?.[0]?.id) || base.currentId
+      };
+      if (state.newspaper.logo && !("headerEnglish" in (data.newspaper || {}))) {
+        state.newspaper.headerEnglish = "";
+      }
+      if (!data.schemaVersion || data.schemaVersion < 8) {
+        state.articles = migrateSections(state.articles);
+      }
+      state.articles = normalizeArticles(state.articles);
+    } catch (e) { console.warn("配置读取失败", e); }
+  }
+
+  function getCurrentArticle() {
+    return state.articles.find(a => a.id === state.currentId) || null;
+  }
+
+  function renderSectionOptions() {
+    const filter = $("sectionFilter");
+    const editor = $("articleSection");
+    const currentFilter = filter.value;
+    const currentEditor = editor.value;
+    filter.innerHTML = '<option value="">全部栏目</option>' +
+      SECTIONS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    editor.innerHTML = SECTIONS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    filter.value = currentFilter;
+    editor.value = currentEditor;
+  }
+
+  function renderArticleList() {
+    const keyword = $("searchInput").value.trim().toLowerCase();
+    const sectionId = $("sectionFilter").value;
+    const list = state.articles
+      .filter(a => !sectionId || a.sectionId === sectionId)
+      .filter(a => {
+        if (!keyword) return true;
+        return [a.title, a.author, a.content, a.summary].join(" ").toLowerCase().includes(keyword);
+      })
+      .sort((a, b) => a.order - b.order);
+
+    const box = $("articleList");
+    if (!list.length) {
+      box.innerHTML = '<div class="hint">暂无稿件，点击“新增稿件”开始制作。</div>';
+      return;
+    }
+    box.innerHTML = list.map(a => {
+      const section = SECTIONS.find(s => s.id === a.sectionId)?.name || "未分类";
+      return `
+        <div class="article-item ${a.id === state.currentId ? "active" : ""}" onclick="selectArticle('${a.id}')">
+          <strong>${esc(a.title || "未命名稿件")}</strong>
+          <div class="article-meta">
+            <span class="tag">${esc(section)}</span>
+            <span><span class="status-dot status-${esc(a.status)}"></span> ${esc(a.author || "未署名")}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  /* 选中文章：不重排预览，仅更新表单与高亮 */
+  function selectArticle(id) {
+    state.currentId = id;
+    saveLocal();
+    renderArticleList();
+    fillArticleForm();
+    applySelectedHighlight();
+  }
+
+  function activateTab(name) {
+    const btn = document.querySelector(`.tab[data-tab="${name}"]`);
+    if (!btn) return;
+    switchTab(name, btn);
+  }
+
+  function selectArticleFromPreview(id) {
+    activateTab("article");
+    selectArticle(id);
+    const rightPanel = document.querySelector(".right-panel");
+    if (rightPanel) rightPanel.scrollTop = 0;
+  }
+
+  function applySelectedHighlight() {
+    const container = $("pagesContainer");
+    if (!container) return;
+    container.querySelectorAll(".article-block[data-article-id]").forEach(el => {
+      el.classList.toggle("selected-article", el.dataset.articleId === state.currentId);
+    });
+  }
+
+  function newArticle() {
+    const article = {
+      id: uid(),
+      title: "",
+      subtitle: "",
+      sectionId: SECTIONS[0].id,
+      author: "",
+      correspondent: "",
+      publishDate: new Date().toISOString().slice(0, 10),
+      summary: "",
+      content: "",
+      image: "",
+      origImage: "",
+      imgLayout: "wrap",
+      imgScale: 100,
+      imgRotation: 0,
+      imgMeta: "",
+      caption: "",
+      status: "draft",
+      order: state.articles.length,
+      fontSize: Number(state.newspaper.fontSize) || 15,
+      lineHeight: Number(state.newspaper.lineHeight) || 1.85,
+      columns: 1,
+      layoutCols: 1
+    };
+    state.articles.push(article);
+    state.currentId = article.id;
+    saveLocal();
+    renderArticleList();
+    fillArticleForm();
+    scheduleLayout();
+  }
+
+  function deleteArticle() {
+    const article = getCurrentArticle();
+    if (!article) return;
+    if (!confirm("确定删除这篇稿件吗？")) return;
+    state.articles = state.articles.filter(a => a.id !== article.id);
+    state.articles.forEach((a, i) => a.order = i);
+    state.currentId = state.articles[0]?.id || null;
+    saveLocal();
+    renderArticleList();
+    fillArticleForm();
+    scheduleLayout();
+  }
+
+  function moveArticle(dir) {
+    const article = getCurrentArticle();
+    if (!article) return;
+    const sorted = state.articles.slice().sort((a, b) => a.order - b.order);
+    const idx = sorted.findIndex(a => a.id === article.id);
+    const target = idx + dir;
+    if (target < 0 || target >= sorted.length) return;
+    [sorted[idx], sorted[target]] = [sorted[target], sorted[idx]];
+    sorted.forEach((a, i) => a.order = i);
+    state.articles = sorted;
+    saveLocal();
+    renderArticleList();
+    scheduleLayout();
+  }
+
+  function fillArticleForm() {
+    const art = getCurrentArticle();
+    if (!art) return;
+    $("articleTitle").value = art.title || "";
+    $("articleSubtitle").value = art.subtitle || "";
+    $("articleSection").value = art.sectionId || SECTIONS[0].id;
+    $("articleStatus").value = art.status || "draft";
+    $("articleAuthor").value = art.author || "";
+    $("articleCorrespondent").value = art.correspondent || "";
+    $("articleDate").value = art.publishDate || "";
+    $("articleSummary").value = art.summary || "";
+    $("articleContent").value = art.content || "";
+    $("articleCaption").value = art.caption || "";
+    $("articleFontSize").value = art.fontSize ?? state.newspaper.fontSize ?? 15;
+    $("articleLineHeight").value = art.lineHeight ?? state.newspaper.lineHeight ?? 1.85;
+    $("articleColumns").value = String(art.columns || 1);
+    $("articleLayoutCols").value = String(Number(art.layoutCols) === 2 ? 2 : 1);
+    syncImgControls();
+    renderImageArea();
+  }
+
+  function syncImgControls() {
+    const art = getCurrentArticle();
+    const layout = (art && ["wrap", "full", "center"].includes(art.imgLayout)) ? art.imgLayout : "wrap";
+    document.querySelectorAll("#imgLayoutGroup .pos-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.layout === layout);
+    });
+    const scale = Math.max(50, Math.min(150, Number(art && art.imgScale) || 100));
+    $("imgScale").value = scale;
+  }
+
+  function setImgLayout(layout) {
+    const art = getCurrentArticle();
+    if (!art) return;
+    const next = ["wrap", "full", "center"].includes(layout) ? layout : "wrap";
+    updateArticleField("imgLayout", next);
+    syncImgControls();
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function renderImageArea() {
+    const art = getCurrentArticle();
+    const box = $("imageArea");
+    if (!art) {
+      box.innerHTML = '<div class="image-empty">请选择稿件</div>';
+      return;
+    }
+    if (!art.image) {
+      box.innerHTML = `
+        <div class="image-empty">暂无配图</div>
+        <button class="secondary mini" style="width:100%;margin-top:6px" onclick="document.getElementById('imgUpload').click()">选择图片</button>
+      `;
+      return;
+    }
+    const bytes = art.imgMeta ? 0 : Math.round(art.image.length * 0.75);
+    const meta = art.imgMeta || (bytes ? formatBytes(bytes) : "");
+    box.innerHTML = `
+      <img src="${art.image}" class="image-preview" alt="">
+      ${meta ? `<div class="image-meta">${esc(meta)}</div>` : ""}
+      <div class="action-row" style="margin-top:6px">
+        <button class="secondary mini" onclick="openCropExisting()">裁剪 / 旋转</button>
+        <button class="secondary mini" onclick="document.getElementById('imgUpload').click()">更换 / 追加</button>
+        <button class="danger mini" onclick="removeImage()">移除</button>
+      </div>
+    `;
+  }
+
+  function updateArticleField(field, value) {
+    const art = getCurrentArticle();
+    if (!art) return;
+    if (["imgScale", "fontSize", "lineHeight", "columns", "layoutCols"].includes(field)) {
+      const num = Number(value);
+      if (!Number.isNaN(num)) value = num;
+    }
+    if (field === "layoutCols") value = Number(value) === 2 ? 2 : 1;
+    if (field === "columns") value = Math.max(1, Math.min(4, Number(value) || 1));
+    if (field === "imgScale") value = Math.max(50, Math.min(150, Number(value) || 100));
+    art[field] = value;
+    saveLocal();
+    scheduleLayout();
+    if (["title", "author", "status", "sectionId"].includes(field)) renderArticleList();
+    if (["imgLayout", "columns", "layoutCols", "imgScale"].includes(field)) syncImgControls();
+  }
+
+  /* ================= 图片插入与编辑 ================= */
+  let toastTimer = null;
+  function showToast(msg, ms = 2800) {
+    const el = $("appToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(v, hi)); }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("图片加载失败"));
+      img.src = src;
+    });
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(e.target.result);
+      reader.onerror = () => reject(new Error("文件读取失败"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* 统一导出为白底 JPEG，避免透明 PNG 在裁剪或印刷时变黑 */
+  function exportCanvas(source, sx, sy, sw, sh, maxSide, quality) {
+    const scale = Math.min(1, maxSide / Math.max(sw, sh));
+    const cw = Math.max(1, Math.round(sw * scale));
+    const ch = Math.max(1, Math.round(sh * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cw, ch);
+    return { url: canvas.toDataURL("image/jpeg", quality), w: cw, h: ch };
+  }
+
+  /* 上传前智能压缩：限制边长与体积，防止撑爆浏览器本地存储 */
+  async function prepareImageSource(file) {
+    if (!file.type.startsWith("image/")) throw new Error("不是图片文件");
+    if (file.size > 25 * 1024 * 1024) throw new Error("图片超过 25MB");
+    const raw = await readFileAsDataUrl(file);
+    const img = await loadImage(raw);
+    const maxSide = 2000;
+    const longest = Math.max(img.naturalWidth, img.naturalHeight);
+    if (file.size <= 450 * 1024 && longest <= maxSide) return raw;
+    let out = exportCanvas(img, 0, 0, img.naturalWidth, img.naturalHeight, maxSide, 0.88);
+    if (out.url.length * 0.75 > 1.2 * 1024 * 1024) {
+      out = exportCanvas(img, 0, 0, img.naturalWidth, img.naturalHeight, 1600, 0.78);
+    }
+    return out.url;
+  }
+
+  function imageMetaText(dataUrl, w, h) {
+    const bytes = Math.round(dataUrl.length * 0.75);
+    const parts = [];
+    if (w && h) parts.push(`${w} × ${h} px`);
+    parts.push(formatBytes(bytes));
+    return parts.join(" · ");
+  }
+
+  let cropState = {
+    baseImg: null, rotCanvas: null, naturalW: 0, naturalH: 0,
+    stageW: 0, stageH: 0, rotation: 0,
+    crop: { x: 0, y: 0, w: 100, h: 100 },
+    shape: "rect", polySides: 5, polyPoints: regularPolygonPoints(5),
+    dragMode: null, dir: null, vertexIdx: -1, startX: 0, startY: 0, startCrop: null
+  };
+
+  function handleUpload(event) {
+    const picked = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (picked.length) ingestFiles(picked);
+  }
+
+  async function ingestFiles(files) {
+    const images = (files || []).filter(f => f && f.type && f.type.startsWith("image/"));
+    if (!images.length) { showToast("请选择 JPG / PNG / WebP 等图片文件"); return; }
+    if (images.length > 10) { showToast("单次最多插入 10 张图片", 3500); return; }
+    let processed = 0;
+    for (let i = 0; i < images.length; i++) {
+      const file = images[i];
+      try {
+        const src = await prepareImageSource(file);
+        let art;
+        if (i === 0) {
+          art = getCurrentArticle();
+          if (!art) { newArticle(); art = getCurrentArticle(); }
+        } else {
+          newArticle();
+          art = getCurrentArticle();
+          art.title = file.name.replace(/\.[^.]+$/, "") || "图片稿";
+        }
+        /* 上传新图立即写入 origImage，保证「重新裁剪」始终回到本次上传的原图 */
+        art.origImage = src;
+        art.image = src;
+        art.imgRotation = 0;
+        art.imgShape = "rect";
+        art.imgMeta = imageMetaText(src);
+        saveLocal();
+        renderArticleList();
+        fillArticleForm();
+        scheduleLayout();
+        if (i === 0) openCrop(src, 0);
+        processed++;
+      } catch (err) {
+        console.warn(err);
+        showToast(`「${file.name}」读取失败：${err.message || "格式不支持"}`);
+      }
+    }
+    if (processed === 1) showToast("图片已载入，可裁剪 / 旋转后应用");
+    else if (processed > 1) showToast(`已插入 ${processed} 张：第 1 张为当前稿件配图，其余已自动新建稿件`, 3800);
+  }
+
+  function openCropExisting() {
+    const art = getCurrentArticle();
+    if (!art) return;
+    const src = art.origImage || art.image;
+    if (!src) return;
+    openCrop(src, art.imgRotation || 0, art.imgShape || "rect", art.imgPolygon);
+  }
+
+  function buildRotatedCanvas(img, deg) {
+    const swap = (deg % 180) !== 0;
+    const w = swap ? img.naturalHeight : img.naturalWidth;
+    const h = swap ? img.naturalWidth : img.naturalHeight;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(deg * Math.PI / 180);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    return c;
+  }
+
+  function regularPolygonPoints(sides) {
+    const n = Math.max(3, Math.min(20, Number(sides) || 5));
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      pts.push([Math.round((0.5 + 0.5 * Math.cos(a)) * 10000) / 10000,
+                Math.round((0.5 + 0.5 * Math.sin(a)) * 10000) / 10000]);
+    }
+    return pts;
+  }
+
+  function polygonCss(pts) {
+    if (!Array.isArray(pts) || pts.length < 3) return "none";
+    return "polygon(" + pts.map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`).join(", ") + ")";
+  }
+
+  function cropShapePath() {
+    const c = cropState.crop;
+    const sw = cropState.stageW, sh = cropState.stageH;
+    if (cropState.shape === "circle") {
+      const cx = c.x + c.w / 2, cy = c.y + c.h / 2, r = Math.min(c.w, c.h) / 2;
+      return `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+    }
+    if (cropState.shape === "polygon" && cropState.polyPoints.length >= 3) {
+      return cropState.polyPoints.map(([x, y], i) =>
+        `${i ? "L" : "M"} ${c.x + x * c.w} ${c.y + y * c.h}`
+      ).join(" ") + " Z";
+    }
+    return `M ${c.x} ${c.y} H ${c.x + c.w} V ${c.y + c.h} H ${c.x} Z`;
+  }
+
+  function renderShapeOverlay() {
+    const stage = $("cropStage");
+    const shaped = cropState.shape !== "rect";
+    stage.classList.toggle("shaped", shaped);
+    $("cropPolyOpts").classList.toggle("show", cropState.shape === "polygon");
+    document.querySelectorAll("#cropShapeGroup .crop-shape-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.shape === cropState.shape);
+    });
+    if (!shaped) {
+      $("cropShapeMask").setAttribute("d", "");
+      $("cropShapeStroke").setAttribute("d", "");
+      $("cropBox").querySelectorAll(".poly-vertex").forEach(el => el.remove());
+      return;
+    }
+    const sw = cropState.stageW, sh = cropState.stageH;
+    const svg = $("cropShapeSvg");
+    svg.setAttribute("viewBox", `0 0 ${sw} ${sh}`);
+    const shapeD = cropShapePath();
+    $("cropShapeMask").setAttribute("d", `M 0 0 H ${sw} V ${sh} H 0 Z ` + shapeD);
+    $("cropShapeStroke").setAttribute("d", shapeD);
+    renderPolyHandles();
+  }
+
+  function renderPolyHandles() {
+    const box = $("cropBox");
+    box.querySelectorAll(".poly-vertex").forEach(el => el.remove());
+    if (cropState.shape !== "polygon") return;
+    cropState.polyPoints.forEach(([x, y], idx) => {
+      const dot = document.createElement("i");
+      dot.className = "poly-vertex";
+      dot.dataset.v = String(idx);
+      dot.style.left = (x * 100) + "%";
+      dot.style.top = (y * 100) + "%";
+      box.appendChild(dot);
+    });
+  }
+
+  function setCropShape(shape) {
+    cropState.shape = ["rect", "circle", "polygon"].includes(shape) ? shape : "rect";
+    if (cropState.shape === "circle") {
+      $("cropRatio").value = "1";
+      resetCropByRatio();
+    } else {
+      if (cropState.shape === "polygon" && cropState.polyPoints.length < 3) {
+        cropState.polyPoints = regularPolygonPoints($("cropPolySides").value);
+      }
+      renderShapeOverlay();
+    }
+  }
+
+  function setPolySides(sides) {
+    cropState.polySides = Math.max(3, Math.min(20, Number(sides) || 5));
+    cropState.polyPoints = regularPolygonPoints(cropState.polySides);
+    renderShapeOverlay();
+  }
+
+  function setPolyVertex(idx, x, y) {
+    if (!cropState.polyPoints[idx]) return;
+    cropState.polyPoints[idx] = [clamp(x, 0, 1), clamp(y, 0, 1)];
+    renderShapeOverlay();
+  }
+
+  function cropRatioValue() {
+    const v = $("cropRatio").value;
+    if (v === "orig") return cropState.naturalW / cropState.naturalH;
+    return parseFloat(v) || 0;
+  }
+
+  function refreshCropStage() {
+    const c = buildRotatedCanvas(cropState.baseImg, cropState.rotation);
+    cropState.rotCanvas = c;
+    cropState.naturalW = c.width;
+    cropState.naturalH = c.height;
+    const scale = Math.min(700 / c.width, 420 / c.height, 1);
+    const dispW = Math.max(120, Math.round(c.width * scale));
+    const dispH = Math.max(120, Math.round(c.height * scale));
+    const stage = $("cropStage");
+    stage.style.width = dispW + "px";
+    stage.style.height = dispH + "px";
+    cropState.stageW = dispW;
+    cropState.stageH = dispH;
+    $("cropImg").src = c.toDataURL("image/jpeg", 0.9);
+    resetCropByRatio();
+  }
+
+  function openCrop(src, initialRotation = 0, shape = "rect", polygon = null) {
+    loadImage(src).then(probe => {
+      cropState.baseImg = probe;
+      cropState.rotation = ((initialRotation % 360) + 360) % 360;
+      cropState.shape = ["rect", "circle", "polygon"].includes(shape) ? shape : "rect";
+      cropState.polyPoints = Array.isArray(polygon) && polygon.length >= 3
+        ? polygon.map(pt => [clamp(Number(pt[0]) || 0, 0, 1), clamp(Number(pt[1]) || 0, 0, 1)])
+        : regularPolygonPoints(cropState.polySides);
+      $("cropRatio").value = cropState.shape === "circle" ? "1" : "0";
+      $("cropPolySides").value = String(cropState.polySides);
+      refreshCropStage();
+      $("cropModal").classList.add("open");
+    }).catch(() => showToast("图片无法读取，请更换文件"));
+  }
+
+  function closeCrop() {
+    $("cropModal").classList.remove("open");
+    cropState.dragMode = null;
+    cropState.dir = null;
+  }
+
+  function rotateCrop(delta) {
+    if (!cropState.baseImg) return;
+    cropState.rotation = (cropState.rotation + delta + 360) % 360;
+    refreshCropStage();
+  }
+
+  function resetCropByRatio() {
+    const ratio = cropRatioValue();
+    const sw = cropState.stageW, sh = cropState.stageH;
+    let w, h;
+    if (ratio > 0) {
+      w = sw * 0.82;
+      h = w / ratio;
+      if (h > sh * 0.82) { h = sh * 0.82; w = h * ratio; }
+    } else {
+      w = sw * 0.8;
+      h = sh * 0.8;
+    }
+    w = Math.max(40, Math.min(w, sw));
+    h = Math.max(40, Math.min(h, sh));
+    cropState.crop = { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
+    updateCropBox();
+  }
+
+  function updateCropBox() {
+    const box = $("cropBox");
+    const c = cropState.crop;
+    box.style.left = c.x + "px";
+    box.style.top = c.y + "px";
+    box.style.width = c.w + "px";
+    box.style.height = c.h + "px";
+    const pw = Math.max(1, Math.round(c.w * cropState.naturalW / cropState.stageW));
+    const ph = Math.max(1, Math.round(c.h * cropState.naturalH / cropState.stageH));
+    $("cropSizeInfo").textContent = `输出尺寸：${pw} × ${ph} px`;
+    renderShapeOverlay();
+  }
+
+  function setupCropInteraction() {
+    const stage = $("cropStage");
+    const box = $("cropBox");
+
+    stage.addEventListener("pointerdown", e => {
+      if (!$("cropModal").classList.contains("open")) return;
+      const vert = e.target.closest && e.target.closest(".poly-vertex");
+      const handle = e.target.closest && e.target.closest(".crop-handle");
+      if (vert) {
+        cropState.dragMode = "vertex";
+        cropState.vertexIdx = Number(vert.dataset.v);
+        cropState.dir = null;
+      } else if (handle) {
+        cropState.dragMode = "resize"; cropState.dir = handle.dataset.dir; cropState.vertexIdx = -1;
+      } else if (e.target === box || box.contains(e.target)) {
+        cropState.dragMode = "move"; cropState.dir = null; cropState.vertexIdx = -1;
+      } else return;
+      cropState.startX = e.clientX;
+      cropState.startY = e.clientY;
+      cropState.startCrop = { ...cropState.crop };
+      stage.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+
+    stage.addEventListener("pointermove", e => {
+      if (!cropState.dragMode) return;
+      const dx = e.clientX - cropState.startX;
+      const dy = e.clientY - cropState.startY;
+      const s = cropState.startCrop;
+      const sw = cropState.stageW, sh = cropState.stageH;
+      const ratio = cropRatioValue();
+      const c = cropState.crop;
+      const MIN = 40;
+
+      if (cropState.dragMode === "vertex") {
+        const sr = stage.getBoundingClientRect();
+        const x = (e.clientX - sr.left - cropState.crop.x) / cropState.crop.w;
+        const y = (e.clientY - sr.top - cropState.crop.y) / cropState.crop.h;
+        setPolyVertex(cropState.vertexIdx, x, y);
+        return;
+      } else if (cropState.dragMode === "move") {
+        c.x = clamp(s.x + dx, 0, sw - s.w);
+        c.y = clamp(s.y + dy, 0, sh - s.h);
+        c.w = s.w; c.h = s.h;
+      } else if (ratio > 0) {
+        const dir = cropState.dir;
+        const right = s.x + s.w, bottom = s.y + s.h;
+        const east = dir.includes("e"), west = dir.includes("w");
+        const south = dir.includes("s"), north = dir.includes("n");
+        const ax = east ? s.x : (west ? right : s.x);
+        const ay = south ? s.y : (north ? bottom : s.y);
+        const maxW = east ? sw - ax : ax;
+        const maxH = south ? sh - ay : ay;
+        let w, h;
+        if (east || west) {
+          w = east ? (right + dx - ax) : (ax - (s.x + dx));
+        } else {
+          h = south ? (bottom + dy - ay) : (ay - (s.y + dy));
+          w = h * ratio;
+        }
+        w = clamp(w, MIN, Math.min(maxW, maxH * ratio));
+        h = w / ratio;
+        if (h < MIN) { h = MIN; w = h * ratio; }
+        c.w = w; c.h = h;
+        c.x = west ? ax - w : ax;
+        c.y = north ? ay - h : ay;
+      } else {
+        const dir = cropState.dir;
+        const right = s.x + s.w, bottom = s.y + s.h;
+        let x = s.x, y = s.y, w = s.w, h = s.h;
+        if (dir.includes("e")) w = clamp(s.w + dx, MIN, sw - x);
+        if (dir.includes("s")) h = clamp(s.h + dy, MIN, sh - y);
+        if (dir.includes("w")) { x = clamp(s.x + dx, 0, right - MIN); w = right - x; }
+        if (dir.includes("n")) { y = clamp(s.y + dy, 0, bottom - MIN); h = bottom - y; }
+        c.x = x; c.y = y; c.w = w; c.h = h;
+      }
+      updateCropBox();
+    });
+
+    const endDrag = () => { cropState.dragMode = null; cropState.dir = null; cropState.vertexIdx = -1; };
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+  }
+
+  function applyCrop() {
+    const art = getCurrentArticle();
+    if (!art || !cropState.rotCanvas) return;
+    const sx = Math.round(cropState.crop.x * cropState.naturalW / cropState.stageW);
+    const sy = Math.round(cropState.crop.y * cropState.naturalH / cropState.stageH);
+    const sw = Math.max(1, Math.round(cropState.crop.w * cropState.naturalW / cropState.stageW));
+    const sh = Math.max(1, Math.round(cropState.crop.h * cropState.naturalH / cropState.stageH));
+    const shape = cropState.shape;
+    let out;
+    if (shape === "rect") {
+      out = exportCanvas(cropState.rotCanvas, sx, sy, sw, sh, 1800, 0.9);
+    } else {
+      const scale = Math.min(1, 1800 / Math.max(sw, sh));
+      const cw = Math.max(1, Math.round(sw * scale));
+      const ch = Math.max(1, Math.round(sh * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = cw; canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      if (shape === "circle") {
+        ctx.beginPath();
+        ctx.ellipse(cw / 2, ch / 2, cw / 2, ch / 2, 0, 0, Math.PI * 2);
+        ctx.clip();
+      } else if (shape === "polygon" && cropState.polyPoints.length >= 3) {
+        ctx.beginPath();
+        cropState.polyPoints.forEach(([x, y], i) => {
+          if (i) ctx.lineTo(x * cw, y * ch); else ctx.moveTo(x * cw, y * ch);
+        });
+        ctx.closePath();
+        ctx.clip();
+      }
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(cropState.rotCanvas, sx, sy, sw, sh, 0, 0, cw, ch);
+      ctx.restore();
+      out = { url: canvas.toDataURL("image/png"), w: cw, h: ch };
+    }
+    art.image = out.url;
+    art.imgRotation = cropState.rotation;
+    art.imgShape = shape;
+    art.imgPolygon = cropState.polyPoints.map(([x, y]) => [x, y]);
+    art.imgMeta = imageMetaText(out.url, out.w, out.h);
+    closeCrop();
+    saveLocal();
+    renderImageArea();
+    scheduleLayout();
+    showToast("配图已更新");
+  }
+
+  function removeImage() {
+    const art = getCurrentArticle();
+    if (!art) return;
+    art.image = "";
+    art.origImage = "";
+    art.imgMeta = "";
+    art.imgRotation = 0;
+    art.imgShape = "rect";
+    saveLocal();
+    renderImageArea();
+    scheduleLayout();
+  }
+
+  function setupImageDropAndPaste() {
+    const zone = $("imageDropZone");
+    if (zone) {
+      ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, e => {
+        e.preventDefault();
+        zone.classList.add("drag-over");
+      }));
+      ["dragleave", "drop"].forEach(type => zone.addEventListener(type, e => {
+        e.preventDefault();
+        zone.classList.remove("drag-over");
+      }));
+      zone.addEventListener("drop", e => {
+        if (e.dataTransfer && e.dataTransfer.files) ingestFiles([...e.dataTransfer.files]);
+      });
+    }
+    document.addEventListener("paste", e => {
+      if ($("cropModal").classList.contains("open")) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const files = [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) files.push(new File([f], `粘贴图片_${Date.now()}.png`, { type: f.type || "image/png" }));
+        }
+      }
+      if (files.length) { e.preventDefault(); ingestFiles(files); }
+    });
+    $("cropModal").addEventListener("click", e => {
+      if (e.target === $("cropModal")) closeCrop();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && $("cropModal").classList.contains("open")) closeCrop();
+    });
+  }
+  setupCropInteraction();
+  setupImageDropAndPaste();
+  /* 院报信息与样式 */
+  function fillNewspaperForm() {
+    const n = state.newspaper;
+    $("npYear").value = n.year;
+    $("npMonth").value = n.month;
+    $("npHalf").value = n.half || "";
+    $("npNo").value = n.issueNo;
+    $("npHost").value = n.host;
+    $("npSupervisor").value = n.supervisor;
+    $("npProducer").value = n.producer;
+    $("npChief").value = n.chief;
+    $("npDeputy").value = n.deputy;
+    $("npExec").value = n.exec;
+    $("npProof").value = n.proof;
+    $("npTech").value = n.tech;
+    $("npEmail").value = n.email;
+    $("npDisclaimer").value = n.disclaimer;
+    $("npEditorStyle").value = n.editorStyle;
+    $("npTheme").value = n.theme || "";
+    $("npEnglish").value = n.headerEnglish || "";
+    $("templatePreset").value = "formal";
+    $("primaryColor").value = n.primaryColor;
+    $("secondaryColor").value = n.secondaryColor;
+    $("fontSize").value = n.fontSize;
+    $("lineHeight").value = n.lineHeight;
+    $("fontSizeLabel").textContent = n.fontSize + " px";
+    $("lineHeightLabel").textContent = n.lineHeight;
+    $("paperOrient").value = n.orient || "portrait";
+  }
+
+  function updateNewspaperField(field, value) {
+    state.newspaper[field] = value;
+    saveLocal();
+    scheduleLayout();
+  }
+
+  function updatePaperOrient() {
+    state.newspaper.orient = $("paperOrient").value;
+    saveLocal();
+    requestLayout();
+  }
+
+  /* 报头书法图：保留透明通道，仅对超大图等比压缩 */
+  async function prepareLogoSource(file) {
+    const raw = await readFileAsDataUrl(file);
+    if (file.size <= 400 * 1024) return raw;
+    const img = await loadImage(raw);
+    const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/png");
+  }
+
+  async function handleLogoUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      state.newspaper.logo = await prepareLogoSource(file);
+      state.newspaper.headerEnglish = "";
+      $("npEnglish").value = "";
+      saveLocal();
+      scheduleLayout();
+      showToast("报头图已更新");
+    } catch (err) {
+      showToast("报头图读取失败，请更换文件");
+    }
+  }
+
+  function updateStyleField(field, value) {
+    if (field === "fontSize" || field === "lineHeight") value = Number(value);
+    state.newspaper[field] = value;
+    if (field === "primaryColor") document.documentElement.style.setProperty("--primary-blue", value);
+    if (field === "secondaryColor") document.documentElement.style.setProperty("--secondary", value);
+    if (field === "fontSize") $("fontSizeLabel").textContent = value + " px";
+    if (field === "lineHeight") $("lineHeightLabel").textContent = value;
+    saveLocal();
+    scheduleLayout();
+  }
+
+  function applyTemplate() {
+    const tpl = $("templatePreset").value;
+    const presets = {
+      formal: { primary: "#1d2a7c", secondary: "#c8161d" },
+      youth: { primary: "#0f766e", secondary: "#f59e0b" },
+      simple: { primary: "#111827", secondary: "#6b7280" }
+    };
+    const p = presets[tpl];
+    state.newspaper.primaryColor = p.primary;
+    state.newspaper.secondaryColor = p.secondary;
+    $("primaryColor").value = p.primary;
+    $("secondaryColor").value = p.secondary;
+    document.documentElement.style.setProperty("--primary-blue", p.primary);
+    document.documentElement.style.setProperty("--secondary", p.secondary);
+    saveLocal();
+    scheduleLayout();
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + name).classList.add("active");
+  }
+
+  /* 缩放控制 */
+  function setZoomMode(mode) {
+    zoomMode = mode;
+    $("fitWidthBtn").classList.toggle("active", mode === "fit-width");
+    $("fitPageBtn").classList.toggle("active", mode === "fit-page");
+    $("actualBtn").classList.toggle("active", mode === "actual");
+    if (mode === "actual") {
+      zoomScale = 1;
+      applyPreviewScale();
+    } else {
+      computeAutoZoom();
+    }
+  }
+
+  function onSliderZoom(value) {
+    zoomMode = "manual";
+    zoomScale = Math.max(0.25, Math.min(1.6, Number(value) / 100));
+    $("fitWidthBtn").classList.remove("active");
+    $("fitPageBtn").classList.remove("active");
+    $("actualBtn").classList.remove("active");
+    applyPreviewScale();
+  }
+
+  function stepZoom(delta) {
+    zoomMode = "manual";
+    zoomScale = Math.max(0.25, Math.min(1.6, zoomScale + delta));
+    $("fitWidthBtn").classList.remove("active");
+    $("fitPageBtn").classList.remove("active");
+    $("actualBtn").classList.remove("active");
+    applyPreviewScale();
+  }
+
+  function computeAutoZoom() {
+    const scrollEl = $("pagesScroll");
+    const container = $("pagesContainer");
+    if (!scrollEl || !container || !container.firstElementChild) return;
+    const pad = 48;
+    const naturalW = container.offsetWidth;
+    const pageEl = container.querySelector(".page");
+    const naturalPageH = pageEl ? pageEl.offsetHeight : container.offsetHeight;
+    if (!naturalW || !naturalPageH) return;
+    const availW = Math.max(200, scrollEl.clientWidth - pad);
+    const availH = Math.max(200, scrollEl.clientHeight - pad);
+    if (zoomMode === "fit-width") zoomScale = availW / naturalW;
+    else if (zoomMode === "fit-page") zoomScale = Math.min(availW / naturalW, availH / naturalPageH);
+    zoomScale = Math.max(0.25, Math.min(1.6, zoomScale));
+    applyPreviewScale();
+  }
+
+  function applyPreviewScale() {
+    const container = $("pagesContainer");
+    const sizer = $("pagesSizer");
+    if (!container || !sizer) return;
+    container.style.setProperty("--preview-scale", zoomScale);
+    const naturalW = container.offsetWidth;
+    const naturalH = container.offsetHeight;
+    sizer.style.width = Math.round(naturalW * zoomScale) + "px";
+    sizer.style.height = Math.round(naturalH * zoomScale) + "px";
+    const pct = Math.round(zoomScale * 100);
+    $("zoomValue").textContent = pct + "%";
+    $("zoomSlider").value = Math.max(25, Math.min(160, pct));
+  }
+
+  function refreshZoomAfterLayout() {
+    if (zoomMode === "fit-width" || zoomMode === "fit-page") computeAutoZoom();
+    else applyPreviewScale();
+  }
+
+  /* 报头 */
+  function buildMasthead() {
+    const n = state.newspaper;
+    const logoHtml = n.logo
+      ? `<img src="${n.logo}" alt="电气之声">`
+      : `<span>电</span><span>气</span><span>之</span><span>声</span>`;
+
+    const eng = String(n.headerEnglish || "").trim();
+    let pinyinHtml = "";
+    if (eng) {
+      const words = eng.split(/\s+/).filter(Boolean);
+      const inner = words.length > 1
+        ? words.map(w => `<span>${esc(w)}</span>`).join("")
+        : `<span>${esc(eng)}</span>`;
+      pinyinHtml = `<div class="pinyin-row">${inner}</div>`;
+    }
+
+    const no = String(n.issueNo || "").padStart(5, "0");
+    const customIssue = String(n.half || "").trim();
+
+    return `
+      <div class="masthead">
+        <div class="masthead-top">
+          <div class="title-area">
+            <div class="calligraphy-title">${logoHtml}</div>
+            ${pinyinHtml}
+          </div>
+          <div class="issue-box">
+            <div class="issue-date">${esc(n.year)} 年 ${esc(n.month)} 月</div>
+            ${customIssue ? `<div class="issue-half">${esc(customIssue)}</div>` : ""}
+            <div class="issue-no">No :${esc(no)}</div>
+          </div>
+        </div>
+        <div class="sponsor-bar">
+          <span>${esc(n.host)}</span>
+          <span>${esc(n.supervisor)}</span>
+          <span>${esc(n.producer)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildRunningHeader() {
+    const n = state.newspaper;
+    const no = String(n.issueNo || "").padStart(5, "0");
+    const customIssue = String(n.half || "").trim();
+    return `
+      <div class="running-header">
+        <div class="running-left">
+          <div class="mini-title">电气之声</div>
+          <div class="mini-pinyin">DIAN QI ZHI SHENG</div>
+        </div>
+        <div class="running-right">
+          <div>《电气之声》 · ${esc(n.year)}年${esc(n.month)}月${customIssue ? " · " + esc(customIssue) : ""} · No:${esc(no)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildEditorBlock() {
+    const n = state.newspaper;
+    const div = document.createElement("div");
+    div.className = "editor-block";
+
+    if (n.editorStyle === "modern") {
+      div.innerHTML = `
+        <div class="editor-box modern">
+          <div class="editor-modern-top">
+            <div class="editor-modern-title">本期<br>编辑</div>
+            <div class="editor-modern-cols">
+              <div>
+                <div><span class="role">主编：</span>${esc(n.chief)}</div>
+                <div><span class="role">副主编：</span>${esc(n.deputy)}</div>
+                <div><span class="role">执行主编：</span>${esc(n.exec)}</div>
+              </div>
+              <div>
+                <div><span class="role">校对：</span>${esc(n.proof)}</div>
+                <div><span class="role">技术：</span>${esc(n.tech)}</div>
+                <div><span class="role">投稿邮箱：</span>${esc(n.email)}</div>
+              </div>
+              <div>
+                <div><span class="role">主办：</span>电气工程学院</div>
+                <div><span class="role">期号：</span>${esc(n.half || "—")}</div>
+                <div><span class="role">出版周期：</span>半月刊</div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-modern-foot">${esc(n.disclaimer)}</div>
+        </div>
+      `;
+    } else {
+      div.innerHTML = `
+        <div class="editor-box classic">
+          <div class="editor-title">本期编辑</div>
+          <div class="editor-grid">
+            <div class="editor-col">
+              <div class="editor-row"><span class="role">主编</span><span class="colon">：</span><span>${esc(n.chief)}</span></div>
+              <div class="editor-row"><span class="role">副主编</span><span class="colon">：</span><span>${esc(n.deputy)}</span></div>
+              <div class="editor-row"><span class="role">执行主编</span><span class="colon">：</span><span>${esc(n.exec)}</span></div>
+            </div>
+            <div class="editor-col">
+              <div class="editor-row"><span class="role">校对</span><span class="colon">：</span><span>${esc(n.proof)}</span></div>
+              <div class="editor-row"><span class="role">技术</span><span class="colon">：</span><span>${esc(n.tech)}</span></div>
+              <div class="editor-row"><span class="role">投稿邮箱</span><span class="colon">：</span><span>${esc(n.email)}</span></div>
+            </div>
+          </div>
+          <div class="editor-disclaimer-bar">
+            <span>${esc(n.disclaimer)}</span>
+          </div>
+        </div>
+      `;
+    }
+    return div;
+  }
+
+  /* ================= 文章构建与整篇连续分页 ================= */
+  function splitParas(article) {
+    return (article.content || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+  }
+
+  function articleContentCols(article, forRow) {
+    /* 文章并排时每篇仍按内容分栏设置排到 1–2 栏；通栏时支持 1–4 栏 */
+    return Math.max(1, Math.min(forRow ? 2 : 4, Number(article.columns) || 1));
+  }
+
+  function bodyHtml(paras, cols) {
+    return `<div class="article-body cols-${cols}">${paras.map(p => `<p>${esc(p)}</p>`).join("")}</div>`;
+  }
+
+  function imgLayoutWidth(article, forRow, isWrap) {
+    const scale = Math.max(50, Math.min(150, Number(article.imgScale) || 100));
+    const factor = forRow ? 0.62 : 1;
+    const base = (isWrap ? 44 : 65) * factor;
+    const lo = (isWrap ? 26 : 35) * factor;
+    const hi = (isWrap ? 66 : 100) * factor;
+    return Math.round(Math.max(lo, Math.min(hi, base * scale / 100)) * 10) / 10;
+  }
+
+  function figureHtml(article, cls, w, extraStyle = "") {
+    const shape = article.imgShape || "rect";
+    const shapeCls = shape === "circle" ? " shape-circle" : (shape === "polygon" ? " shape-polygon" : "");
+    const polyStyle = shape === "polygon" ? `--poly-clip:${polygonCss(article.imgPolygon)};` : "";
+    return `
+      <figure class="img-figure ${cls}${shapeCls}" style="--imgw:${w}%;${polyStyle}${extraStyle}">
+        <img src="${article.image}" alt="${esc(article.caption || "")}">
+        ${article.caption ? `<figcaption>${esc(article.caption)}</figcaption>` : ""}
+      </figure>
+    `;
+  }
+
+  function estimateCanvasHeight(article, paras, forRow) {
+    const cols = articleContentCols(article, forRow);
+    const fs = Number(article.fontSize) || Number(state.newspaper.fontSize) || 15;
+    const lh = (Number(article.lineHeight) || Number(state.newspaper.lineHeight) || 1.85) * fs;
+    const pageWmm = state.newspaper.orient === "landscape" ? 396 : 273;
+    const gapMm = forRow ? 4 : (cols === 4 ? 6 : cols === 3 ? 7 : 8);
+    const colWpx = ((forRow ? (pageWmm - 10) / 2 : pageWmm) - (cols - 1) * gapMm) / cols * (96 / 25.4);
+    const charsPerLine = Math.max(8, Math.floor(colWpx / fs));
+    let lines = 0;
+    paras.forEach(p => { lines += Math.max(1, Math.ceil(p.length / charsPerLine)); });
+    return Math.round(clamp(lines * lh + paras.length * 7 + 90, 180, 1100));
+  }
+
+  function makeArticleBlock(article, paras, forRow, isFirst, imgW = 0) {
+    const cols = articleContentCols(article, forRow);
+    const section = SECTIONS.find(s => s.id === article.sectionId)?.name || "未分类";
+    const fontSize = Number(article.fontSize) || Number(state.newspaper.fontSize) || 15;
+    const lineHeight = Number(article.lineHeight) || Number(state.newspaper.lineHeight) || 1.85;
+    const layout = article.imgLayout || "wrap";
+    const isWrap = layout === "wrap";
+    const isCenter = layout === "center";
+    const w = imgW || imgLayoutWidth(article, forRow, isWrap);
+    /* 正文居中，以及多栏环绕型：统一走「按栏连续」的整版分栏画布，不做上下横向分段 */
+    const needCanvas = isFirst && !!article.image && (isCenter || (isWrap && cols >= 2));
+
+    const el = document.createElement("article");
+    el.className = "article-block " + (isFirst ? "first" : "continuation");
+    el.dataset.articleId = article.id;
+    el.setAttribute("style", `font-size:${fontSize}px; line-height:${lineHeight};`);
+
+    if (isFirst) {
+      let mediaHtml = "";
+      if (article.image) {
+        const fig = figureHtml(article, isWrap ? "img-center" : "img-top", w);
+        mediaHtml = isWrap
+          ? `<div class="wrap-zone" style="--imgw:${w}%"><div class="wrap-side left"></div>${fig}<div class="wrap-side right"></div></div>`
+          : (isCenter ? "" : fig);
+      }
+      el.innerHTML = `
+        <div class="section-tag">${esc(section)}</div>
+        <h2>${esc(article.title || "未命名稿件")}</h2>
+        ${article.subtitle ? `<div class="article-subtitle">${esc(article.subtitle)}</div>` : ""}
+        <div class="article-meta">
+          ${article.author ? `<span>作者：${esc(article.author)}</span>` : ""}
+          ${article.correspondent ? `<span>通讯员：${esc(article.correspondent)}</span>` : ""}
+          ${article.publishDate ? `<span>${esc(article.publishDate)}</span>` : ""}
+        </div>
+        ${article.summary ? `<div class="article-summary"><strong>导语：</strong>${esc(article.summary)}</div>` : ""}
+        ${needCanvas ? `<div class="wrap-canvas" data-wrap-article="${esc(article.id)}" data-wrap-mode="${isCenter ? "center" : "wrap"}" style="height:${estimateCanvasHeight(article, paras, forRow)}px"></div>` : `${mediaHtml}${bodyHtml(paras, cols)}`}
+      `;
+    } else {
+      el.innerHTML = bodyHtml(paras, cols);
+    }
+    return el;
+  }
+
+  function buildBlocks() {
+    const items = [];
+
+    if (state.newspaper.theme && state.newspaper.theme.trim()) {
+      const themeDiv = document.createElement("div");
+      themeDiv.className = "editorial-block";
+      themeDiv.innerHTML = `<strong>本期主题：</strong>${esc(state.newspaper.theme)}`;
+      items.push({ kind: "el", el: themeDiv });
+    }
+
+    const sorted = state.articles.slice().sort((a, b) => a.order - b.order);
+    let i = 0;
+
+    while (i < sorted.length) {
+      const a = sorted[i];
+      const wantPair = Number(a.layoutCols) === 2;
+
+      if (wantPair && i + 1 < sorted.length) {
+        const b = sorted[i + 1];
+        const row = document.createElement("div");
+        row.className = "article-row-2";
+
+        const colA = document.createElement("div");
+        colA.className = "article-col";
+        colA.appendChild(makeArticleBlock(a, splitParas(a), true, true));
+
+        const colB = document.createElement("div");
+        colB.className = "article-col";
+        colB.appendChild(makeArticleBlock(b, splitParas(b), true, true));
+
+        row.appendChild(colA);
+        row.appendChild(colB);
+        items.push({ kind: "el", el: row });
+        i += 2;
+      } else {
+        items.push({ kind: "article", article: a });
+        i += 1;
+      }
+    }
+
+    if (!sorted.length) {
+      const empty = document.createElement("div");
+      empty.className = "editorial-block";
+      empty.textContent = "暂无稿件，请在左侧新增稿件。";
+      items.push({ kind: "el", el: empty });
+    }
+    return items;
+  }
+
+  /* 并排两栏自动拉大较矮一栏的行间距 */
+  function alignPairedRows() {
+    const rows = document.querySelectorAll(".article-row-2");
+    rows.forEach(row => {
+      const cols = Array.from(row.querySelectorAll(":scope > .article-col"));
+      if (cols.length !== 2) return;
+
+      const blocks = cols.map(col => col.querySelector(".article-block"));
+      if (!blocks[0] || !blocks[1]) return;
+      /* 含环绕照片的正文按固定行高逐行排布，禁止拉伸行距破坏环绕对齐 */
+      if (blocks.some(b => b.querySelector(".wrap-canvas,.wrap-zone"))) return;
+
+      const heights = blocks.map(b => b.offsetHeight);
+      const maxH = Math.max(heights[0], heights[1]);
+
+      blocks.forEach((block, idx) => {
+        if (heights[idx] >= maxH - 2) return;
+
+        let lh = parseFloat(block.style.lineHeight);
+        if (!Number.isFinite(lh)) {
+          lh = parseFloat(getComputedStyle(block).lineHeight) || 28;
+          const fs = parseFloat(block.style.fontSize) || parseFloat(getComputedStyle(block).fontSize) || 15;
+          if (lh > 5) lh = lh / fs;
+        }
+
+        const startLh = lh;
+        const maxLh = Math.min(2.2, startLh * 1.45);
+        let guard = 0;
+
+        while (
+          block.offsetHeight < maxH - 2 &&
+          lh < maxLh &&
+          guard < 24
+        ) {
+          lh += 0.03;
+          block.style.lineHeight = lh.toFixed(2);
+          guard++;
+        }
+      });
+    });
+  }
+
+  function createPage(isFirst) {
+    const page = document.createElement("div");
+    page.className = "page";
+
+    const header = document.createElement("header");
+    header.className = "page-header";
+    header.innerHTML = isFirst ? buildMasthead() : buildRunningHeader();
+
+    const content = document.createElement("main");
+    content.className = "page-content";
+
+    const footer = document.createElement("footer");
+    footer.className = "page-footer";
+    footer.innerHTML = `<span>《电气之声》院报</span><span class="page-no">第 1 版</span>`;
+
+    page.appendChild(header);
+    page.appendChild(content);
+    page.appendChild(footer);
+    return { page, content, footer };
+  }
+
+  function collectImageSrcs() {
+    const srcs = [];
+    if (state.newspaper.logo) srcs.push(state.newspaper.logo);
+    state.articles.forEach(a => { if (a.image) srcs.push(a.image); });
+    return [...new Set(srcs)];
+  }
+
+  const imageRatioCache = {};
+  function imageRatio(src) {
+    if (!src) return 1.5;
+    const r = imageRatioCache[src];
+    if (r && Number.isFinite(r) && r > 0) return r;
+    const img = Array.from(document.images).find(x => x.src === src || x.getAttribute("src") === src);
+    if (img && img.naturalWidth && img.naturalHeight) {
+      return (imageRatioCache[src] = img.naturalWidth / img.naturalHeight);
+    }
+    return 1.5;
+  }
+
+  function preloadImages(srcs) {
+    return Promise.all(srcs.map(src => new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth && img.naturalHeight) imageRatioCache[src] = img.naturalWidth / img.naturalHeight;
+        resolve();
+      };
+      img.onerror = resolve;
+      img.src = src;
+    })));
+  }
+
+  function scheduleLayout() {
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(requestLayout, 180);
+  }
+
+  function requestLayout() {
+    const token = ++layoutToken;
+    const srcs = collectImageSrcs();
+    preloadImages(srcs).then(() => {
+      if (token !== layoutToken) return;
+      doLayout();
+    });
+  }
+
+  function doLayout() {
+    const container = $("pagesContainer");
+    const n = state.newspaper;
+    const orient = n.orient === "landscape" ? "landscape" : "portrait";
+
+    container.classList.toggle("landscape", orient === "landscape");
+    container.style.setProperty("--primary-blue", n.primaryColor);
+    container.style.setProperty("--secondary", n.secondaryColor);
+    document.documentElement.style.setProperty("--primary-blue", n.primaryColor);
+    document.documentElement.style.setProperty("--secondary", n.secondaryColor);
+
+    let styleEl = $("print-page-style");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "print-page-style";
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@page { size: A3 ${orient}; margin: 0; }`;
+
+    container.innerHTML = "";
+    const items = buildBlocks();
+
+    let current = createPage(true);
+    container.appendChild(current.page);
+    let pageFull = false;
+
+    const measure = (el, onAttach) => {
+      current.content.appendChild(el);
+      if (onAttach) onAttach(el);
+      const ok = current.content.scrollHeight <= current.content.clientHeight + 2;
+      current.content.removeChild(el);
+      return ok;
+    };
+
+    const nextPage = () => {
+      current = createPage(false);
+      container.appendChild(current.page);
+      pageFull = false;
+    };
+
+    const contentUsed = () => {
+      const box = current.content;
+      let h = parseFloat(getComputedStyle(box).paddingTop) || 0;
+      Array.from(box.children).forEach(k => {
+        const cs = getComputedStyle(k);
+        h += k.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      });
+      return h;
+    };
+
+    const placeEl = el => {
+      current.content.appendChild(el);
+      if (current.content.scrollHeight > current.content.clientHeight + 2) {
+        if (current.content.children.length > 1) {
+          current.content.removeChild(el);
+          nextPage();
+          current.content.appendChild(el);
+          if (current.content.scrollHeight > current.content.clientHeight + 2) pageFull = true;
+        } else {
+          pageFull = true;
+        }
+      }
+    };
+
+    /* 用浏览器自身断行规则，把文字按指定宽度切成行 */
+    const probeLines = (text, widthPx, styleEl, indentPx) => {
+      if (!text || widthPx <= 0) return [];
+      const cs = getComputedStyle(styleEl);
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;visibility:hidden;left:-99999px;top:0;pointer-events:none;";
+      probe.style.width = widthPx + "px";
+      probe.style.fontFamily = cs.fontFamily;
+      probe.style.fontSize = cs.fontSize;
+      probe.style.lineHeight = cs.lineHeight;
+      const p = document.createElement("p");
+      p.style.cssText = "margin:0;text-align:justify;white-space:pre-wrap;" + (indentPx ? `text-indent:${indentPx}px;` : "");
+      p.textContent = text;
+      probe.appendChild(p);
+      document.body.appendChild(probe);
+      const node = p.firstChild;
+      const lines = [];
+      let cur = "", lastTop = null;
+      if (node) {
+        for (let i = 0; i < node.length; i++) {
+          const r = document.createRange();
+          r.setStart(node, i);
+          r.setEnd(node, i + 1);
+          const top = Math.round(r.getBoundingClientRect().top);
+          if (lastTop === null) lastTop = top;
+          if (top !== lastTop) { lines.push(cur); cur = ""; lastTop = top; }
+          cur += node.data[i];
+        }
+      }
+      if (cur) lines.push(cur);
+      probe.remove();
+      return lines;
+    };
+
+    const rowsToHtml = rows => {
+      let html = "", open = false;
+      rows.forEach(r => {
+        if (!open || r.paraStart) {
+          if (open) html += "</p>";
+          html += "<p>";
+          open = true;
+        } else {
+          html += "<br>";
+        }
+        html += esc(r.text);
+      });
+      if (open) html += "</p>";
+      return html;
+    };
+
+    /* 环绕型：栏优先（先左后右），按单侧实际宽度逐行切字，与下方分栏阅读顺序一致 */
+    const fillWrapZone = (blk, paras, imgH, sideW, pairW) => {
+      const zone = blk.querySelector(".wrap-zone");
+      if (!zone || !imgH || !sideW) return paras;
+      const leftSide = zone.querySelector(".wrap-side.left");
+      const rightSide = zone.querySelector(".wrap-side.right");
+      const body = blk.querySelector(".article-body");
+      const cs = getComputedStyle(blk);
+      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.85;
+      const indentPx = parseFloat(cs.fontSize) * 2;
+      const maxRows = Math.max(1, Math.floor((imgH + 1) / lineH));
+      const safeW = Math.max(20, sideW - 2);
+
+      /* 复用浏览器自身断行规则，按单侧宽度截取第一行，杜绝超宽折行 */
+      const box = document.createElement("div");
+      box.style.cssText = `position:absolute;visibility:hidden;left:-99999px;top:0;pointer-events:none;width:${safeW}px;font-family:${cs.fontFamily};font-size:${cs.fontSize};line-height:${cs.lineHeight};`;
+      const p = document.createElement("p");
+      p.style.cssText = "margin:0;text-align:justify;white-space:pre-wrap;";
+      box.appendChild(p);
+      document.body.appendChild(box);
+
+      const firstLine = (text, indent) => {
+        p.style.textIndent = (indent ? indent + "px" : "0px");
+        p.textContent = text;
+        const node = p.firstChild;
+        if (!node) return "";
+        let line = "", lastTop = null;
+        for (let i = 0; i < node.length; i++) {
+          const r = document.createRange();
+          r.setStart(node, i);
+          r.setEnd(node, i + 1);
+          const top = Math.round(r.getBoundingClientRect().top);
+          if (lastTop === null) lastTop = top;
+          else if (top !== lastTop) break;
+          line += node.data[i];
+        }
+        return line || text.slice(0, 1);
+      };
+
+      let pi = 0, off = 0;
+      const snapshots = [];
+      const fillSide = (sideIdx, limit) => {
+        const rows = [];
+        while (rows.length < limit && pi < paras.length) {
+          const text = paras[pi].slice(off);
+          if (!text) { pi++; off = 0; continue; }
+          const paraStart = off === 0;
+          snapshots.push({ pi, off, sideIdx });
+          rows.push({ text: firstLine(text, paraStart ? indentPx : 0), paraStart });
+          off += rows[rows.length - 1].text.length;
+          if (off >= paras[pi].length) { pi++; off = 0; }
+        }
+        return rows;
+      };
+      const leftRows = fillSide(0, maxRows);
+      const rightRows = fillSide(1, maxRows);
+      box.remove();
+
+      leftSide.innerHTML = rowsToHtml(leftRows);
+      rightSide.innerHTML = rowsToHtml(rightRows);
+      while (Math.max(leftSide.offsetHeight, rightSide.offsetHeight) > imgH + 1 && snapshots.length) {
+        const snap = snapshots.pop();
+        if (snap.sideIdx === 1) rightRows.pop(); else leftRows.pop();
+        pi = snap.pi; off = snap.off;
+        leftSide.innerHTML = rowsToHtml(leftRows);
+        rightSide.innerHTML = rowsToHtml(rightRows);
+      }
+      /* 微调环绕区行高，使文字底部紧贴照片底部（优先调行距，不超过原行距 1.35 倍） */
+      const filledRows = Math.max(leftRows.length, rightRows.length);
+      if (filledRows > 1 && Math.abs(imgH - filledRows * lineH) > 3) {
+        const tightLH = clamp(imgH / filledRows, lineH, lineH * 1.35);
+        leftSide.style.lineHeight = tightLH + "px";
+        rightSide.style.lineHeight = tightLH + "px";
+      } else {
+        leftSide.style.lineHeight = "";
+        rightSide.style.lineHeight = "";
+      }
+
+      const tail = pi < paras.length ? paras[pi].slice(off) : "";
+      const rest = [tail, ...paras.slice(pi + 1)].filter(x => x);
+      if (body) body.innerHTML = rest.map(x => `<p>${esc(x)}</p>`).join("");
+      return rest;
+    };
+
+    /* 复用隐藏探针：按浏览器自身断行规则截取指定宽度的第一行 */
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;left:-99999px;top:0;pointer-events:none;z-index:-1;";
+    const probeP = document.createElement("p");
+    probeP.style.cssText = "margin:0;text-align:justify;white-space:pre-wrap;";
+    probe.appendChild(probeP);
+    document.body.appendChild(probe);
+
+    const probeFirstLine = (text, widthPx, styleEl, indentPx) => {
+      if (!text || widthPx <= 0) return "";
+      const cs = getComputedStyle(styleEl);
+      probe.style.width = widthPx + "px";
+      probe.style.fontFamily = cs.fontFamily;
+      probe.style.fontSize = cs.fontSize;
+      probe.style.lineHeight = cs.lineHeight;
+      probeP.style.textIndent = (indentPx ? indentPx + "px" : "0px");
+      probeP.textContent = text;
+      const node = probeP.firstChild;
+      let line = "", lastTop = null;
+      if (node) {
+        for (let i = 0; i < node.length; i++) {
+          const r = document.createRange();
+          r.setStart(node, i);
+          r.setEnd(node, i + 1);
+          const top = Math.round(r.getBoundingClientRect().top);
+          if (lastTop === null) lastTop = top;
+          else if (top !== lastTop) break;
+          line += node.data[i];
+        }
+      }
+      return line || text.slice(0, 1);
+    };
+
+    /* 按栏连续的整版分栏画布：文字按栏优先纵向贯通，照片按对称中间栏占位并逐行绕开 */
+    const pxPerMm = 96 / 25.4;
+    const wrapGapMm = (cols, forRow) => forRow ? 4 : (cols === 4 ? 6 : cols === 3 ? 7 : 8);
+
+    /* 多栏时照片对称跨中间连续栏，使左右环绕栏与正文栏完全同宽 */
+    const spanGeometry = (cols, bw, targetW, gap, cw, forRow) => {
+      if (cols === 1) {
+        const figW = Math.min(targetW, bw - 2 * Math.max(gap, 18));
+        return { figX: (bw - figW) / 2, figW, symmetric: true };
+      }
+      let span = 1, bestDiff = Infinity;
+      for (let k = 1; k < cols; k++) {
+        const w = k * cw + (k - 1) * gap;
+        const diff = Math.abs(w - targetW);
+        if (diff < bestDiff) { bestDiff = diff; span = k; }
+      }
+      if ((cols - span) % 2 === 0) {
+        const start = (cols - span) / 2;
+        return { figX: start * (cw + gap), figW: span * cw + (span - 1) * gap, symmetric: true };
+      }
+      const figW = Math.min(targetW, bw - 2 * Math.max(gap, 18));
+      return { figX: (bw - figW) / 2, figW, symmetric: false };
+    };
+
+    const fillCenterWrap = (canvas, blk, article, paras, forRow, bh) => {
+      bh = Math.floor(bh);
+      const bw = Math.floor(canvas.getBoundingClientRect().width / (zoomScale || 1));
+      canvas.style.height = bh + "px";
+      if (bw < 40 || bh < 40) return { rest: paras, usedRows: 0, ph: 0 };
+
+      const cols = articleContentCols(article, forRow);
+      const gap = wrapGapMm(cols, forRow) * pxPerMm;
+      const cw = (bw - (cols - 1) * gap) / cols;
+      const cs = getComputedStyle(blk);
+      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.85;
+      const indentPx = parseFloat(cs.fontSize) * 2;
+
+      const ratio = imageRatio(article.image);
+      const scale = Math.max(50, Math.min(150, Number(article.imgScale) || 100)) / 100;
+      let capH = 0;
+      if (article.caption) {
+        const capProbe = document.createElement("figcaption");
+        capProbe.textContent = article.caption;
+        capProbe.style.cssText = "position:absolute;visibility:hidden;left:-99999px;top:0;white-space:nowrap;font-size:10px;font-family:SimSun,serif;margin-top:1mm;";
+        blk.appendChild(capProbe);
+        capH = capProbe.offsetHeight;
+        capProbe.remove();
+      }
+      const pct = Math.max(24, Math.min(64, 44 * scale)) / 100 * (forRow ? 0.78 : 1);
+      const targetW = bw * pct;
+      const geo = spanGeometry(cols, bw, targetW, gap, cw, forRow);
+      const figX = geo.figX, figW = geo.figW;
+      const padX = 3, padY = 5;
+      const maxFigH = Math.max(lineH * 3 + 12, bh - 2 * lineH);
+      let pw = Math.max(24, figW - 2 * padX);
+      let ph = pw / ratio + capH;
+      if (ph > maxFigH) { ph = maxFigH; pw = Math.max(24, (ph - capH) * ratio); }
+      const mode = canvas.dataset.wrapMode || "center";
+      const px = figX + (figW - pw) / 2;
+      /* 环绕型照片置顶，正文居中照片落在正文矩形正中心；两者均为同一套按栏连续的分栏网格 */
+      const py = mode === "wrap" ? 0 : (bh - ph) / 2;
+      const pL = px - padX, pR = px + pw + padX;
+      const pT = Math.max(0, py - padY), pB = Math.min(bh, py + ph + padY);
+      const totalRows = Math.max(1, Math.floor((bh - 1) / lineH));
+      const minSegW = Math.max(34, indentPx + 18);
+      /* 先按行切出每栏可用片段，再按「栏优先」顺序填字 */
+      const bands = [];
+      for (let bi = 0; bi < totalRows; bi++) {
+        const y0 = bi * lineH, y1 = y0 + lineH;
+        const hit = y1 > pT - 1 && y0 < pB + 1;
+        const colSegs = [];
+        for (let i = 0; i < cols; i++) {
+          const x0 = i * (cw + gap), x1 = x0 + cw;
+          if (!hit || pR <= x0 + 1 || pL >= x1 - 1) {
+            colSegs.push([{ x: x0, w: cw }]);
+          } else {
+            const arr = [];
+            const lw = Math.min(x1, pL) - x0;
+            const rw = x1 - Math.max(x0, pR);
+            if (lw >= minSegW) arr.push({ x: x0, w: lw });
+            if (rw >= minSegW) arr.push({ x: x1 - rw, w: rw });
+            colSegs.push(arr);
+          }
+        }
+        bands.push(colSegs);
+      }
+
+      const rows = [];
+      let pi = 0, off = 0, usedRows = 0;
+      /* 栏优先（column-major）：先读满第 1 栏再读第 2 栏，符合多栏报纸阅读顺序 */
+      for (let ci = 0; ci < cols && pi < paras.length; ci++) {
+        for (let bi = 0; bi < totalRows && pi < paras.length; bi++) {
+          usedRows = Math.max(usedRows, bi + 1);
+          for (const seg of bands[bi][ci]) {
+            if (pi >= paras.length) break;
+            const text = paras[pi].slice(off);
+            if (!text) { pi++; off = 0; continue; }
+            /* 探针略窄 2px，避免浏览器亚像素差异导致槽位内多折一行而压到照片 */
+            const line = probeFirstLine(text, Math.max(10, seg.w - 2), blk, off === 0 ? indentPx : 0);
+            rows.push({ bi, x: seg.x, w: seg.w, text: line, paraStart: off === 0 });
+            off += line.length;
+            if (off >= paras[pi].length) { pi++; off = 0; }
+          }
+        }
+      }
+      const rest = pi < paras.length ? [paras[pi].slice(off), ...paras.slice(pi + 1)] : [];
+
+      const figHtml = figureHtml(article, "wrap-figure", 0, `left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${pw.toFixed(1)}px;`);
+      const byKey = new Map(), slots = [];
+      rows.forEach(r => {
+        const key = Math.round(r.x) + "|" + Math.round(r.w);
+        let s = byKey.get(key);
+        if (!s || r.bi !== s.lastBi + 1) {
+          s = { x: r.x, w: r.w, top: r.bi * lineH, lastBi: r.bi, html: "", inP: false };
+          slots.push(s);
+          byKey.set(key, s);
+        } else {
+          s.lastBi = r.bi;
+        }
+        if (r.paraStart) {
+          if (s.inP) s.html += "</p>";
+          s.html += "<p>" + esc(r.text);
+          s.inP = true;
+        } else if (!s.inP) {
+          s.html += '<p class="cont">' + esc(r.text);
+          s.inP = true;
+        } else {
+          s.html += "<br>" + esc(r.text);
+        }
+      });
+      slots.forEach(s => { if (s.inP) s.html += "</p>"; });
+
+      canvas.innerHTML = figHtml + slots.map(s =>
+        `<div class="wrap-slot" style="left:${s.x.toFixed(1)}px;top:${s.top.toFixed(1)}px;width:${s.w.toFixed(1)}px;">${s.html}</div>`
+      ).join("");
+      return { rest, usedRows, ph, pw };
+    };
+
+    /* 迭代收敛「正文形成的矩形」高度，使照片始终落在该矩形正中心 */
+    const fillCenterWrapArticle = (canvas, blk, article, paras, forRow, maxBH) => {
+      const bw = canvas.getBoundingClientRect().width / (zoomScale || 1);
+      const cs = getComputedStyle(blk);
+      const fontSize = parseFloat(cs.fontSize) || 15;
+      const lineH = parseFloat(cs.lineHeight) || fontSize * 1.85;
+      const capH = article.caption ? 16 : 0;
+      const scale = Math.max(50, Math.min(150, Number(article.imgScale) || 100)) / 100;
+      const pct = Math.max(24, Math.min(64, 44 * scale)) / 100 * (forRow ? 0.78 : 1);
+      const cols = articleContentCols(article, forRow);
+      const gap = wrapGapMm(cols, forRow) * pxPerMm;
+      const cw = (bw - (cols - 1) * gap) / cols;
+      const ratio = imageRatio(article.image);
+      const mode = canvas.dataset.wrapMode || "center";
+      const geo = spanGeometry(cols, bw, bw * pct, gap, cw, forRow);
+      /* 对称跨栏时优先保证照片占满中间栏宽度，由正文矩形增高配合，两侧环绕才与正文同宽 */
+      const fullFigH = geo.symmetric ? Math.ceil((geo.figW - 6) / ratio + capH) : 0;
+      const needBH = fullFigH
+        ? Math.ceil(fullFigH + (mode === "wrap" ? 3 : 2) * lineH + 10)
+        : 0;
+      const estFigH = (bw * pct) / ratio + capH;
+      const minBH = Math.min(maxBH, Math.max(lineH * 5 + 6, needBH, estFigH * 0.5 + 2 * lineH + 4));
+
+      const probeBody = document.createElement("div");
+      probeBody.className = "article-body cols-" + articleContentCols(article, forRow);
+      probeBody.style.cssText = `position:absolute;visibility:hidden;left:-99999px;top:0;width:${bw}px;font-size:${fontSize}px;line-height:${lineH}px;`;
+      probeBody.innerHTML = paras.map(p => `<p>${esc(p)}</p>`).join("");
+      blk.appendChild(probeBody);
+      const naturalH = probeBody.offsetHeight;
+      probeBody.remove();
+
+      let bh = clamp(Math.max(naturalH, minBH), minBH, maxBH);
+      let result = fillCenterWrap(canvas, blk, article, paras, forRow, bh);
+      if (result.rest.length && bh < maxBH) {
+        bh = maxBH;
+        result = fillCenterWrap(canvas, blk, article, paras, forRow, bh);
+      }
+      if (!result.rest.length) {
+        /* 二分收缩到仍能容纳全部正文的最小矩形，使照片落在文字包围圈的正中心 */
+        let lo = minBH, hi = bh, bestBH = bh;
+        for (let i = 0; i < 10 && hi - lo > lineH; i++) {
+          const mid = (lo + hi) / 2;
+          const test = fillCenterWrap(canvas, blk, article, paras, forRow, mid);
+          if (!test.rest.length) { hi = mid; bestBH = mid; }
+          else lo = mid;
+        }
+        bh = bestBH;
+        result = fillCenterWrap(canvas, blk, article, paras, forRow, bh);
+      }
+      return result;
+    };
+
+    const placeContinuation = (article, paras) => {
+      let remaining = paras.filter((x, i) => x || i < paras.length - 1);
+      if (!remaining.length) return;
+      let guard = 0;
+      while (remaining.length && guard++ < 60) {
+        const probe = makeArticleBlock(article, remaining, false, false, 0);
+        let take = measure(probe) ? remaining.length : 0;
+        if (!take) {
+          let lo = 1, hi = remaining.length, best = 0;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (measure(makeArticleBlock(article, remaining.slice(0, mid), false, false, 0))) { best = mid; lo = mid + 1; }
+            else hi = mid - 1;
+          }
+          take = best;
+        }
+        if (!take) {
+          if (current.content.children.length) { nextPage(); continue; }
+          take = 1;
+        }
+        current.content.appendChild(makeArticleBlock(article, remaining.slice(0, take), false, false, 0));
+        remaining = remaining.slice(take);
+        if (current.content.scrollHeight > current.content.clientHeight + 2) {
+          pageFull = true;
+          if (remaining.length) nextPage();
+        }
+      }
+    };
+
+    /* 通栏文章（环绕型 / 正文居中）：单块连续分栏画布，照片占位环绕；超出部分自然续排 */
+    const placeCenterWrapArticle = article => {
+      const paras = splitParas(article);
+      const source = paras.length ? paras : [""];
+      const head = makeArticleBlock(article, [], false, true, 0);
+      const canvas = head.querySelector(".wrap-canvas");
+      canvas.style.height = "1px";
+      const headH = Math.max(0, head.offsetHeight - 1);
+      if (current.content.children.length && contentUsed() + headH + 80 > current.content.clientHeight) nextPage();
+      current.content.appendChild(head);
+      const maxBH = Math.max(80, current.content.clientHeight - contentUsed() - 2);
+      const res = fillCenterWrapArticle(canvas, head, article, source, false, maxBH);
+      if (res.rest.length) {
+        nextPage();
+        placeContinuation(article, res.rest);
+      }
+    };
+
+    /* 整篇文章不分块：按段落装载到当前页，容量由实际版面决定，剩余自然续排到下一页 */
+    const placeArticle = article => {
+      const layout = article.imgLayout || "wrap";
+      if (article.image && (layout === "center" || (layout === "wrap" && articleContentCols(article, false) >= 2))) {
+        placeCenterWrapArticle(article);
+        return;
+      }
+      let remaining = splitParas(article);
+      if (!remaining.length) remaining = [""];
+      const isWrap = !!article.image && layout === "wrap";
+      let imgH = 0, sideW = 0, pairW = 0;
+      if (isWrap) {
+        const head = makeArticleBlock(article, [], false, true, 0);
+        current.content.appendChild(head);
+        const fig = head.querySelector(".img-figure");
+        const sideEl = head.querySelector(".wrap-side.left");
+        const z = zoomScale || 1;
+        imgH = fig ? fig.getBoundingClientRect().height / z : 0;
+        sideW = sideEl ? sideEl.getBoundingClientRect().width / z : 0;
+        pairW = sideW > 0 ? sideW * 2 : 0;
+        current.content.removeChild(head);
+      }
+      let isFirst = true;
+      let guard = 0;
+      const imgW = isWrap ? 0 : imgLayoutWidth(article, false, false);
+      const prep = (blk, arr) => { if (isFirst && isWrap) fillWrapZone(blk, arr, imgH, sideW, pairW); };
+
+      while (remaining.length && guard++ < 80) {
+        const probe = makeArticleBlock(article, remaining, false, isFirst, imgW);
+        let take = measure(probe, b => prep(b, remaining)) ? remaining.length : 0;
+        if (!take) {
+          let lo = 1, hi = remaining.length, best = 0;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            const test = makeArticleBlock(article, remaining.slice(0, mid), false, isFirst, imgW);
+            if (measure(test, b => prep(b, remaining.slice(0, mid)))) { best = mid; lo = mid + 1; }
+            else hi = mid - 1;
+          }
+          take = best;
+        }
+        if (!take) {
+          if (current.content.children.length) { nextPage(); continue; }
+          take = 1;
+        }
+        const blk = makeArticleBlock(article, remaining.slice(0, take), false, isFirst, imgW);
+        current.content.appendChild(blk);
+        prep(blk, remaining.slice(0, take));
+        remaining = remaining.slice(take);
+        isFirst = false;
+        if (current.content.scrollHeight > current.content.clientHeight + 2) {
+          pageFull = true;
+          if (remaining.length) nextPage();
+        }
+      }
+    };
+
+    const pairedOverflows = [];
+    items.forEach(item => {
+      if (pageFull) nextPage();
+      if (item.kind === "article") placeArticle(item.article);
+      else {
+        placeEl(item.el);
+        if (item.el.classList.contains("article-row-2")) {
+          item.el.querySelectorAll(".wrap-canvas").forEach(canvas => {
+            const art = state.articles.find(x => x.id === canvas.dataset.wrapArticle);
+            if (!art) return;
+            const blk = canvas.closest(".article-block");
+            const maxBH = Math.max(90, current.content.clientHeight - (contentUsed() - canvas.offsetHeight) - 2);
+            const res = fillCenterWrapArticle(canvas, blk, art, splitParas(art), true, maxBH);
+            if (res.rest.length) pairedOverflows.push({ article: art, paras: res.rest });
+          });
+          const row = item.el;
+          const rowCap = Math.min(row.clientHeight, current.content.clientHeight - (contentUsed() - row.offsetHeight));
+          row.querySelectorAll(".wrap-zone").forEach(zone => {
+            const blk = zone.closest(".article-block");
+            const art = state.articles.find(x => x.id === blk.dataset.articleId);
+            if (!art) return;
+            const z = zoomScale || 1;
+            const fig = zone.querySelector(".img-figure");
+            const sideEl = zone.querySelector(".wrap-side.left");
+            const imgH = fig ? fig.getBoundingClientRect().height / z : 0;
+            const sideW = sideEl ? sideEl.getBoundingClientRect().width / z : 0;
+            const rest = fillWrapZone(blk, splitParas(art), imgH, sideW, sideW * 2);
+            const body = blk.querySelector(".article-body");
+            if (!body || !rest.length || blk.offsetHeight <= rowCap + 2) {
+              if (rest.length && blk.offsetHeight > rowCap + 2) pairedOverflows.push({ article: art, paras: rest });
+              return;
+            }
+            const setBody = arr => { body.innerHTML = arr.map(x => `<p>${esc(x)}</p>`).join(""); };
+            setBody(rest);
+            if (blk.offsetHeight <= rowCap + 2) return;
+            let lo = 0, hi = rest.length, best = 0;
+            while (lo <= hi) {
+              const mid = (lo + hi) >> 1;
+              setBody(rest.slice(0, mid));
+              if (blk.offsetHeight <= rowCap + 2) { best = mid; lo = mid + 1; }
+              else hi = mid - 1;
+            }
+            setBody(rest.slice(0, best));
+            if (best < rest.length) pairedOverflows.push({ article: art, paras: rest.slice(best) });
+          });
+        }
+      }
+    });
+    pairedOverflows.forEach(o => {
+      if (current.content.children.length || current.content.scrollHeight > 2) nextPage();
+      placeContinuation(o.article, o.paras);
+    });
+    probe.remove();
+
+    /* 本期编辑版权栏仅在最后一页底部显示 */
+    const appendEditorFooterToLastPage = () => {
+      const all = Array.from(container.querySelectorAll(".page"));
+      if (!all.length) return;
+      let last = all[all.length - 1];
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const lastContent = last.querySelector(".page-content");
+        const ef = document.createElement("div");
+        ef.className = "page-editor-footer";
+        ef.appendChild(buildEditorBlock());
+        last.insertBefore(ef, last.querySelector(".page-footer"));
+        if (!lastContent || lastContent.scrollHeight <= lastContent.clientHeight + 2) return;
+        const kids = Array.from(lastContent.children);
+        if (!kids.length) { last.removeChild(ef); return; }
+        const tail = kids[kids.length - 1];
+        const np = createPage(false);
+        container.appendChild(np.page);
+        np.content.appendChild(tail);
+        if (np.content.scrollHeight > np.content.clientHeight + 2) {
+          np.content.removeChild(tail);
+          np.page.remove();
+          last.removeChild(ef);
+          return;
+        }
+        last.removeChild(ef);
+        last = np.page;
+      }
+    };
+    appendEditorFooterToLastPage();
+
+    alignPairedRows();
+    applySelectedHighlight();
+
+    const pages = container.querySelectorAll(".page");
+    const total = pages.length;
+    pages.forEach((pageEl, idx) => {
+      const no = pageEl.querySelector(".page-no");
+      if (no) no.textContent = `第 ${idx + 1} 版 / 共 ${total} 版`;
+    });
+    $("pageCount").textContent = `共 ${total} 版 · A3 ${orient === "landscape" ? "横向" : "纵向"}`;
+    refreshZoomAfterLayout();
+  }
+
+  /* 预览区点击/长按选中文章 */
+  function setupPreviewInteraction() {
+    const container = $("pagesContainer");
+    if (!container) return;
+
+    let press = null;
+
+    container.addEventListener("pointerdown", e => {
+      if (e.button && e.button !== 0) return;
+      const target = e.target instanceof Element
+        ? e.target.closest(".article-block[data-article-id]")
+        : null;
+      if (!target) return;
+
+      if (press) clearTimeout(press.timer);
+
+      const id = target.dataset.articleId;
+      press = {
+        id,
+        x: e.clientX,
+        y: e.clientY,
+        timer: setTimeout(() => {
+          if (press && press.id === id) {
+            selectArticleFromPreview(id);
+            press = null;
+          }
+        }, 420)
+      };
+    });
+
+    container.addEventListener("pointermove", e => {
+      if (!press) return;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) {
+        clearTimeout(press.timer);
+        press = null;
+      }
+    });
+
+    const finish = e => {
+      if (!press) return;
+      clearTimeout(press.timer);
+      const p = press;
+      press = null;
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 10) {
+        selectArticleFromPreview(p.id);
+      }
+    };
+
+    container.addEventListener("pointerup", finish);
+    container.addEventListener("pointercancel", () => {
+      if (press) {
+        clearTimeout(press.timer);
+        press = null;
+      }
+    });
+  }
+
+  function generateLocalDraft() {
+    const prompt = $("aiPrompt").value.trim();
+    const type = $("aiType").value;
+    if (!prompt) { alert("请先输入活动要素"); return; }
+    const art = getCurrentArticle();
+    if (!art) { alert("请先新增或选择一篇稿件"); return; }
+
+    const title = "凝心聚力展风采，奋楫扬帆启新程";
+    const summary = `近日，学院围绕${prompt.slice(0, 28)}等内容开展相关活动，展现了同学们积极向上的精神风貌。`;
+    const content = `为进一步丰富校园文化生活，营造积极健康、文明向上的校园氛围，学院组织开展了相关活动。活动过程中，同学们积极参与、认真准备，以饱满的热情展现了新时代青年的青春风采。\n\n本次活动内容丰富、形式多样，既为同学们提供了展示自我的平台，也增强了集体凝聚力和团队协作意识。现场气氛热烈，各项环节有序推进，得到了师生的广泛认可。\n\n下一步，学院将继续围绕人才培养、学风建设、团学活动和学生成长需求，开展更多有意义、有温度、有特色的校园活动，引导同学们在实践中增长才干、锤炼品格。`;
+
+    art.title = title;
+    art.subtitle = `——${type}示例稿，可根据实际情况修改`;
+    art.summary = summary;
+    art.content = content;
+    saveLocal();
+    fillArticleForm();
+    renderArticleList();
+    scheduleLayout();
+    alert("已生成示例稿并填入当前稿件。");
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "电气之声院报配置.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importJSON(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const data = JSON.parse(e.target.result);
+        const base = defaultState();
+        const np = Object.assign(base.newspaper, data.newspaper || {});
+        if (data.newspaper && data.newspaper.issueLabel && !data.newspaper.half) {
+          np.half = data.newspaper.issueLabel;
+        }
+        state = {
+          schemaVersion: 11,
+          newspaper: np,
+          articles: Array.isArray(data.articles) && data.articles.length ? data.articles : base.articles,
+          currentId: data.currentId || (data.articles?.[0]?.id) || base.currentId
+        };
+        if (state.newspaper.logo && !("headerEnglish" in (data.newspaper || {}))) {
+          state.newspaper.headerEnglish = "";
+        }
+        if (!data.schemaVersion || data.schemaVersion < 8) {
+          state.articles = migrateSections(state.articles);
+        }
+        state.articles = normalizeArticles(state.articles);
+        saveLocal();
+        renderAll();
+        alert("配置导入成功");
+      } catch (err) { alert("JSON 文件格式不正确"); }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  }
+
+  let resizeObserver = null;
+  function setupResizeWatcher() {
+    const scrollEl = $("pagesScroll");
+    if (!scrollEl) return;
+    if (resizeObserver) resizeObserver.disconnect();
+    resizeObserver = new ResizeObserver(() => {
+      if (zoomMode === "fit-width" || zoomMode === "fit-page") computeAutoZoom();
+    });
+    resizeObserver.observe(scrollEl);
+  }
+
+  function renderAll() {
+    renderSectionOptions();
+    renderArticleList();
+    fillArticleForm();
+    fillNewspaperForm();
+    requestLayout();
+  }
+
+  loadLocal();
+  if (!state.articles.length) state = defaultState();
+  state.articles = normalizeArticles(state.articles);
+  if (!state.currentId || !state.articles.find(a => a.id === state.currentId)) {
+    state.currentId = state.articles[0]?.id || null;
+  }
+  renderAll();
+  setupResizeWatcher();
+  setupPreviewInteraction();
+  setZoomMode("fit-width");
+</script>
+</body>
+</html>
